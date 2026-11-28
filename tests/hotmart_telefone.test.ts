@@ -66,6 +66,21 @@ test('telefoneDoComprador junta DDI mesmo quando o DDD e 55', () => {
   );
 });
 
+test('telefoneDoComprador: checkout_phone_code da Hotmart e o DDD (compra real)', () => {
+  assert.equal(
+    telefoneDoComprador({ checkout_phone: '33984282601', checkout_phone_code: '33' }),
+    '5533984282601',
+  );
+  assert.equal(
+    telefoneDoComprador({ checkout_phone: '984282601', checkout_phone_code: '33' }),
+    '5533984282601',
+  );
+  assert.equal(
+    telefoneDoComprador({ checkout_phone: '(33) 98428-2601', checkout_phone_code: '33' }),
+    '5533984282601',
+  );
+});
+
 test('telefoneDoComprador pula campo invalido e usa o proximo', () => {
   assert.equal(
     telefoneDoComprador({ checkout_phone: 'abc', phone: '11999999999' }),
