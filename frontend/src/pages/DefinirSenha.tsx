@@ -32,6 +32,7 @@ export default function DefinirSenha() {
   const [confirmacao, setConfirmacao] = useState('');
   const [erro, setErro]             = useState('');
   const [enviando, setEnviando]     = useState(false);
+  const [mostrarSenha, setMostrarSenha] = useState(false);
   const senhaRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -68,15 +69,15 @@ export default function DefinirSenha() {
   }, [temIndicioUrl]);
 
   useEffect(() => {
-    if (estado === 'pronto') senhaRef.current?.focus();
-  }, [estado]);
+    if (estado === 'pronto' && mostrarSenha) senhaRef.current?.focus();
+  }, [estado, mostrarSenha]);
 
   const entrarComGoogle = async () => {
     setErro('');
     setEnviando(true);
     const { error } = await signInWithGoogle();
     if (error) {
-      setErro('Não foi possível continuar com o Google. Tente novamente ou defina uma senha.');
+      setErro('Não foi possível continuar com o Google. Tente novamente ou use "Não uso Google".');
       setEnviando(false);
     }
   };
@@ -112,7 +113,7 @@ export default function DefinirSenha() {
         </div>
 
         <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-6 shadow-2xl">
-          <h1 className="text-white font-semibold text-lg mb-5">Definir senha</h1>
+          <h1 className="text-white font-semibold text-lg mb-5">Acesse sua conta</h1>
 
           {estado === 'aguardando' && (
             <div className="flex justify-center py-4" role="status" aria-label="Verificando o link">
@@ -129,7 +130,7 @@ export default function DefinirSenha() {
           {estado === 'pronto' && (
             <>
               <p className="text-slate-300 text-sm mb-4 leading-relaxed">
-                Sua assinatura foi confirmada. Crie sua conta com o Google (use o mesmo e-mail da compra) ou defina uma senha.
+                Sua assinatura foi confirmada. Entre com o Google usando o mesmo e-mail da compra.
               </p>
               <button
                 type="button" onClick={entrarComGoogle} disabled={enviando}
@@ -137,12 +138,21 @@ export default function DefinirSenha() {
               >
                 Continuar com Google
               </button>
-              <div className="flex items-center gap-3 my-5" aria-hidden="true">
-                <span className="h-px flex-1 bg-white/10" />
-                <span className="text-xs text-slate-500">ou defina uma senha</span>
-                <span className="h-px flex-1 bg-white/10" />
-              </div>
-            <form onSubmit={enviar} className="space-y-4" noValidate>
+              {!mostrarSenha && erro && (
+                <p role="alert" className="mt-4 text-red-400 text-xs bg-red-900/20 border border-red-500/20 rounded-lg px-3 py-2 leading-relaxed">
+                  {erro}
+                </p>
+              )}
+              {!mostrarSenha && (
+                <button
+                  type="button" onClick={() => { setErro(''); setMostrarSenha(true); }}
+                  className="w-full mt-4 text-xs text-slate-400 hover:text-slate-200 underline underline-offset-2 cursor-pointer"
+                >
+                  Não uso Google? Definir uma senha
+                </button>
+              )}
+              {mostrarSenha && (
+            <form onSubmit={enviar} className="space-y-4 mt-5 pt-5 border-t border-white/10" noValidate>
               <div className="space-y-1.5">
                 <label htmlFor="nova-senha" className="text-sm text-slate-300 font-medium">Nova senha</label>
                 <input
@@ -176,6 +186,7 @@ export default function DefinirSenha() {
                 {enviando ? 'Aguarde...' : 'Definir senha e entrar'}
               </button>
             </form>
+              )}
             </>
           )}
         </div>
