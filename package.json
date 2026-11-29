@@ -8,6 +8,7 @@
     "lint": "npm run lint --prefix frontend",
     "typecheck": "npm run typecheck --prefix frontend",
     "test": "node --test \"tests/*.test.*\"",
+    "e2e": "node tests/e2e/suite.mjs",
     "bot:dev": "npm run dev --prefix bot-server",
     "bot:start": "npm start --prefix bot-server",
     "higiene": "node scripts/higiene.mjs",
@@ -23,6 +24,7 @@
     "node": ">=20"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.16"
+    "@electric-sql/pglite": "^0.5.16",
+    "playwright": "^1.65.1"
   }
 }
