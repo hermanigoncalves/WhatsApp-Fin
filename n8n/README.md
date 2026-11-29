@@ -42,3 +42,5 @@ Fica no workflow próprio `finalzap-lembretes.json` (fora do fluxo principal) e 
 - O nó **`Montar lembretes`** junta tudo numa mensagem por cliente com assinatura ativa.
 - O nó **`Enviar lembrete no WhatsApp`** faz `POST /api/sendText` para `${telefone}@c.us`.
 - Em seguida, a RPC `registrar_lembrete_do_dia` marca `lembrete_enviado_em` e grava o histórico em `logs_lembrete`.
+
+No mesmo workflow, **`A cada 10 minutos`** chama a RPC `reivindicar_avisos_1h`, que devolve e já marca os compromissos agendados da próxima hora (de quem tem assinatura ativa). Cada um vira um aviso no WhatsApp, e `registrar_aviso_1h` grava o resultado em `logs_lembrete`.

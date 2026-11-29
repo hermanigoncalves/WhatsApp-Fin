@@ -34,6 +34,7 @@ const cadeia = [
   '20261128000003_processar_recorrentes.sql',
   '20261128000004_contas_fixas_dia_1.sql',
   '20261129000001_lembrete_diario.sql',
+  '20261129000002_aviso_compromisso_1h.sql',
 ];
 
 let PGlite;
@@ -644,6 +645,31 @@ describe('Banco limpo: schema mestre + RPCs + RLS', { skip: !PGlite && 'pglite n
     assert.ok(logs.some((l) => l.conta_id === null && l.c === comp), 'mensagem só com compromisso grava log sem conta');
     await db.exec('reset role; set role authenticated');
     await assert.rejects(q(`select public.registrar_lembrete_do_dia('${tel}', 'enviado', 'vencimento_proximo')`));
+    await db.exec('reset role');
+  });
+  it('aviso 1h antes: só compromisso agendado da próxima hora, de assinante ativo, e nunca duas vezes', async () => {
+    const tel = '5531990006666';
+    const semAssinatura = '5531990007777';
+    const um = async (sql) => (await q(sql))[0];
+    await db.exec('reset role');
+    await db.exec(`insert into public.assinaturas(telefone, status, data_vencimento) values ('${tel}', 'Ativo', now() + interval '30 days')`);
+    const ins = async (t, titulo, min, status = 'agendado') => (await um(`insert into public.compromissos(telefone, titulo, inicio, fim, status)
+      values ('${t}', '${titulo}', now() + interval '${min} minutes', now() + interval '${min + 30} minutes', '${status}') returning id`)).id;
+    const certo = await ins(tel, 'Dentista', 50);
+    await ins(tel, 'Longe', 90);
+    await ins(tel, 'Passou', -10);
+    await ins(tel, 'Cancelado', 40, 'cancelado');
+    await ins(semAssinatura, 'Sem assinatura', 30);
+    await db.exec('set role service_role');
+    const pegos = await q('select id, titulo from public.reivindicar_avisos_1h()');
+    assert.deepEqual(pegos.map((r) => r.titulo), ['Dentista']);
+    assert.equal(pegos[0].id, certo);
+    assert.equal((await q('select id from public.reivindicar_avisos_1h()')).length, 0, 'segunda execução não repete');
+    await q(`select public.registrar_aviso_1h('${tel}', '${certo}', 'enviado')`);
+    const log = await um(`select tipo_lembrete, status, detalhes->>'compromisso_id' c from public.logs_lembrete where telefone='${tel}'`);
+    assert.deepEqual(log, { tipo_lembrete: 'lembrete_personalizado', status: 'enviado', c: certo });
+    await db.exec('reset role; set role authenticated');
+    await assert.rejects(q('select * from public.reivindicar_avisos_1h()'));
     await db.exec('reset role');
   });
 });

@@ -186,6 +186,13 @@ describe('🔒 Segurança WAHA, n8n e sanitização de payload Hotmart', () => {
     assert.strictEqual(lembretes.connections['Registrar falha do lembrete']?.main?.[0]?.[0]?.node, 'Processar lembretes');
     for (const n of ['Marcar lembrete enviado', 'Registrar falha do lembrete'])
       assert.match(String(lembretes.nodes.find((x) => x.name === n)?.parameters.url), /rpc\/registrar_lembrete_do_dia$/);
+    // Aviso 1h antes: o banco reivindica (marca antes de enviar), então execuções sobrepostas não repetem.
+    const cadeia1h = ['A cada 10 minutos', 'Compromissos da próxima hora', 'Montar aviso 1h', 'Processar avisos 1h'];
+    cadeia1h.slice(0, -1).forEach((n, i) => assert.strictEqual(lembretes.connections[n]?.main?.[0]?.[0]?.node, cadeia1h[i + 1]));
+    assert.match(String(lembretes.nodes.find((x) => x.name === 'Compromissos da próxima hora')?.parameters.url), /rpc\/reivindicar_avisos_1h$/);
+    assert.strictEqual(lembretes.connections['Processar avisos 1h']?.main?.[1]?.[0]?.node, 'Verificar WhatsApp do aviso 1h');
+    assert.deepStrictEqual(lembretes.connections['Enviar aviso 1h no WhatsApp']?.main?.map((o) => o[0].node), ['Registrar aviso 1h enviado', 'Registrar falha do aviso 1h']);
+    assert.strictEqual(lembretes.connections['Aguardar aviso 1h']?.main?.[0]?.[0]?.node, 'Processar avisos 1h');
     assert.strictEqual(lembretes.connections['Montar lembretes']?.main?.[0]?.[0]?.node, 'Processar lembretes');
     assert.strictEqual(lembretes.connections['Processar lembretes']?.main?.[1]?.[0]?.node, 'Verificar WhatsApp do lembrete');
     assert.strictEqual(lembretes.connections['Verificar WhatsApp do lembrete']?.main?.[0]?.[0]?.node, 'Número tem WhatsApp?');

@@ -375,6 +375,301 @@
         "amount": "={{ $json.intervaloSegundos }}",
         "unit": "seconds"
       }
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000h001",
+      "name": "A cada 10 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        760
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000h002",
+      "name": "Compromissos da próxima hora",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        760
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://xtpdfqvjffpukiwqciso.supabase.co/rest/v1/rpc/reivindicar_avisos_1h",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_minutos: 60 }) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "contentType": "json"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "JrIUL3wJDDjKBQPB",
+          "name": "supabase pros"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000h003",
+      "name": "Montar aviso 1h",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        760
+      ],
+      "parameters": {
+        "jsCode": "const zona = 'America/Sao_Paulo';\nconst agora = DateTime.now().setZone(zona);\nconst out = [];\nfor (const it of $input.all()) {\n  const m = it.json;\n  if (!m.id) continue;\n  const inicio = DateTime.fromISO(String(m.inicio)).setZone(zona);\n  const min = Math.max(1, Math.round(inicio.diff(agora, 'minutes').minutes));\n  const falta = min >= 55 ? 'daqui a 1 hora' : `daqui a ${min} minutos`;\n  out.push({ json: { telefone: m.telefone, compromisso_id: m.id, Menssage: `⏰ Lembrete: ${m.titulo} às ${inicio.toFormat('HH:mm')}${m.local ? ` (${m.local})` : ''}, ${falta}.` } });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000h004",
+      "name": "Processar avisos 1h",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        660,
+        760
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000h005",
+      "name": "Fim avisos 1h",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        880,
+        640
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000h006",
+      "name": "Verificar WhatsApp do aviso 1h",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        760
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://meu-waha.xiekee.easypanel.host/api/contacts/check-exists",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "keypair",
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "phone",
+              "value": "={{ $('Processar avisos 1h').first().json.telefone }}"
+            },
+            {
+              "name": "session",
+              "value": "FinalZap"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "6zD5FMHPIMgyYzW4",
+          "name": "Waha api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000h007",
+      "name": "Número do aviso tem WhatsApp?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        760
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-tem-whatsapp",
+              "leftValue": "={{ $json.numberExists !== false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000h008",
+      "name": "Enviar aviso 1h no WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        760
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://meu-waha.xiekee.easypanel.host/api/sendText",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ session: 'FinalZap', chatId: ($json.numberExists && $json.chatId) ? $json.chatId : ($('Processar avisos 1h').first().json.telefone + '@c.us'), text: $('Processar avisos 1h').first().json.Menssage }) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "contentType": "json"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "6zD5FMHPIMgyYzW4",
+          "name": "Waha api"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000h009",
+      "name": "Registrar aviso 1h enviado",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        760
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://xtpdfqvjffpukiwqciso.supabase.co/rest/v1/rpc/registrar_aviso_1h",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_telefone: $('Processar avisos 1h').first().json.telefone, p_compromisso_id: $('Processar avisos 1h').first().json.compromisso_id, p_status: 'enviado' }) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "contentType": "json"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "JrIUL3wJDDjKBQPB",
+          "name": "supabase pros"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000h010",
+      "name": "Registrar falha do aviso 1h",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        960
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://xtpdfqvjffpukiwqciso.supabase.co/rest/v1/rpc/registrar_aviso_1h",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_telefone: $('Processar avisos 1h').first().json.telefone, p_compromisso_id: $('Processar avisos 1h').first().json.compromisso_id, p_status: 'falhou', p_erro: ($json.error?.message || ($json.numberExists === false ? 'Número sem WhatsApp' : 'Falha ao enviar via WAHA')) }) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "contentType": "json"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "JrIUL3wJDDjKBQPB",
+          "name": "supabase pros"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000h011",
+      "name": "Pausa do aviso 1h",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        760
+      ],
+      "parameters": {
+        "jsCode": "const i = $runIndex;\nconst rnd = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;\nconst longa = (i + 1) % 5 === 0;\nreturn [{ json: { ...$input.first().json, intervaloSegundos: longa ? rnd(40, 90) : rnd(10, 40), tipoPausa: longa ? 'pausa_longa' : 'pausa_normal' } }];"
+      }
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000h012",
+      "name": "Aguardar aviso 1h",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        760
+      ],
+      "webhookId": "f1c0de00-0000-4000-8000-00000000w101",
+      "parameters": {
+        "amount": "={{ $json.intervaloSegundos }}",
+        "unit": "seconds"
+      }
     }
   ],
   "connections": {
@@ -552,6 +847,148 @@
           }
         ]
       ]
+    },
+    "A cada 10 minutos": {
+      "main": [
+        [
+          {
+            "node": "Compromissos da próxima hora",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compromissos da próxima hora": {
+      "main": [
+        [
+          {
+            "node": "Montar aviso 1h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar aviso 1h": {
+      "main": [
+        [
+          {
+            "node": "Processar avisos 1h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar avisos 1h": {
+      "main": [
+        [
+          {
+            "node": "Fim avisos 1h",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Verificar WhatsApp do aviso 1h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar WhatsApp do aviso 1h": {
+      "main": [
+        [
+          {
+            "node": "Número do aviso tem WhatsApp?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Número do aviso tem WhatsApp?": {
+      "main": [
+        [
+          {
+            "node": "Enviar aviso 1h no WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar falha do aviso 1h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar aviso 1h no WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Registrar aviso 1h enviado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar falha do aviso 1h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar aviso 1h enviado": {
+      "main": [
+        [
+          {
+            "node": "Pausa do aviso 1h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar falha do aviso 1h": {
+      "main": [
+        [
+          {
+            "node": "Processar avisos 1h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pausa do aviso 1h": {
+      "main": [
+        [
+          {
+            "node": "Aguardar aviso 1h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aguardar aviso 1h": {
+      "main": [
+        [
+          {
+            "node": "Processar avisos 1h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
@@ -559,5 +996,5 @@
     "timezone": "America/Sao_Paulo",
     "binaryMode": "separate"
   },
-  "description": "Todo dia às 8h manda uma mensagem por cliente com os compromissos de hoje e as contas a vencer."
+  "description": "Às 8h manda um resumo por cliente com os compromissos de hoje e as contas a vencer; a cada 10 minutos avisa os compromissos que começam na próxima hora."
 }

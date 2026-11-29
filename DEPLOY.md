@@ -38,9 +38,10 @@ Arquitetura em produção:
    23. `supabase/migrations/20261128000003_processar_recorrentes.sql`
    24. `supabase/migrations/20261128000004_contas_fixas_dia_1.sql`
    25. `supabase/migrations/20261129000001_lembrete_diario.sql`
+   26. `supabase/migrations/20261129000002_aviso_compromisso_1h.sql`
 
    As demais migrações em `supabase/migrations/` (2026-03) são do modelo antigo em inglês e **não** são necessárias.
-   Depois de rodar, confira em **Database > Migrations** (ou `select` nas tabelas `compromissos` e `vinculos_whatsapp`) que as 25 foram aplicadas, sobretudo a 19 (`hardening_producao`).
+   Depois de rodar, confira em **Database > Migrations** (ou `select` nas tabelas `compromissos` e `vinculos_whatsapp`) que as 26 foram aplicadas, sobretudo a 19 (`hardening_producao`).
 3. **Authentication > URL Configuration**:
    - **Site URL:** `https://SEU-DOMINIO` (o mesmo valor de `APP_URL`).
    - **Redirect URLs:** `https://SEU-DOMINIO/definir-senha` e `https://SEU-DOMINIO/**`. Sem isso o link do convite não abre a tela de definir senha.
@@ -109,7 +110,7 @@ O WhatsApp roda pelo **WAHA** (não há mais Meta Cloud API). Siga `n8n/README.m
 2. Crie as credenciais: "Supabase FINALZAP" (service_role, **só no n8n**), `Waha api` (Header Auth, header `X-Api-Key`), OpenAI e Gmail.
 3. No painel admin do FinalZap (aba de credenciais), salve `WAHA_URL`, `WAHA_API_KEY` e, se quiser, `WAHA_WEBHOOK_SECRET`. Eles ficam cifrados no banco (`CREDENCIAIS_ENCRYPTION_KEY`).
 4. Pelo painel admin, inicie a sessão `FinalZap`, leia o QR Code com o número do FinalZap e registre a URL de produção do webhook do n8n (`/webhook/finalzap-waha`). O webhook exige o header `X-Api-Key`.
-5. O lembrete diário das 8h (`finalzap-lembretes.json`) é texto simples via WAHA; não precisa de template aprovado. Ative esse workflow no n8n.
+5. O lembrete diário das 8h (`finalzap-lembretes.json`) é texto simples via WAHA; não precisa de template aprovado. O mesmo workflow avisa cada compromisso 1 hora antes (roda a cada 10 minutos). Ative esse workflow no n8n.
 
 ## 5. Checagem depois do deploy
 
