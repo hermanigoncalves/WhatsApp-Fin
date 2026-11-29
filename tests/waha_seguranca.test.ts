@@ -174,17 +174,25 @@ describe('🔒 Segurança WAHA, n8n e sanitização de payload Hotmart', () => {
 
   it('fluxo usa HTTP Request nativo (sem community node WAHA), loop anti-ban nos lembretes e $1 em atualizar_orcamento', () => {
     const wf = lerJson<N8nWorkflow>('n8n/finalzap-waha.json');
-    const communityWaha = wf.nodes.filter((n) => /n8n-nodes-waha/i.test(n.type));
-    assert.deepStrictEqual(communityWaha, []);
+    const lembretes = lerJson<N8nWorkflow>('n8n/finalzap-lembretes.json');
+    for (const f of [wf, lembretes]) assert.deepStrictEqual(f.nodes.filter((n) => /n8n-nodes-waha/i.test(n.type)), []);
+    // Lembrete diário mora só no fluxo próprio: no principal sairia em dobro.
+    assert.ok(!wf.nodes.some((n) => n.type === 'n8n-nodes-base.scheduleTrigger' || /lembrete/i.test(n.name)));
 
-    assert.strictEqual(wf.connections['Montar lembretes']?.main?.[0]?.[0]?.node, 'Processar lembretes');
-    assert.strictEqual(wf.connections['Processar lembretes']?.main?.[1]?.[0]?.node, 'Verificar WhatsApp do lembrete');
-    assert.strictEqual(wf.connections['Verificar WhatsApp do lembrete']?.main?.[0]?.[0]?.node, 'Número tem WhatsApp?');
-    assert.strictEqual(wf.connections['Número tem WhatsApp?']?.main?.[0]?.[0]?.node, 'Enviar lembrete no WhatsApp');
-    assert.strictEqual(wf.connections['Número tem WhatsApp?']?.main?.[1]?.[0]?.node, 'Registrar falha do lembrete');
-    assert.strictEqual(wf.connections['Registrar log do lembrete']?.main?.[0]?.[0]?.node, 'Calcular pausa anti-ban');
-    assert.strictEqual(wf.connections['Calcular pausa anti-ban']?.main?.[0]?.[0]?.node, 'Aguardar cadência');
-    assert.strictEqual(wf.connections['Aguardar cadência']?.main?.[0]?.[0]?.node, 'Processar lembretes');
+    assert.strictEqual(lembretes.connections['Contas a lembrar']?.main?.[0]?.[0]?.node, 'Compromissos de hoje');
+    assert.strictEqual(lembretes.connections['Compromissos de hoje']?.main?.[0]?.[0]?.node, 'Assinaturas ativas');
+    assert.strictEqual(lembretes.connections['Enviar lembrete no WhatsApp']?.main?.[0]?.[0]?.node, 'Marcar lembrete enviado');
+    assert.strictEqual(lembretes.connections['Marcar lembrete enviado']?.main?.[0]?.[0]?.node, 'Calcular pausa anti-ban');
+    assert.strictEqual(lembretes.connections['Registrar falha do lembrete']?.main?.[0]?.[0]?.node, 'Processar lembretes');
+    for (const n of ['Marcar lembrete enviado', 'Registrar falha do lembrete'])
+      assert.match(String(lembretes.nodes.find((x) => x.name === n)?.parameters.url), /rpc\/registrar_lembrete_do_dia$/);
+    assert.strictEqual(lembretes.connections['Montar lembretes']?.main?.[0]?.[0]?.node, 'Processar lembretes');
+    assert.strictEqual(lembretes.connections['Processar lembretes']?.main?.[1]?.[0]?.node, 'Verificar WhatsApp do lembrete');
+    assert.strictEqual(lembretes.connections['Verificar WhatsApp do lembrete']?.main?.[0]?.[0]?.node, 'Número tem WhatsApp?');
+    assert.strictEqual(lembretes.connections['Número tem WhatsApp?']?.main?.[0]?.[0]?.node, 'Enviar lembrete no WhatsApp');
+    assert.strictEqual(lembretes.connections['Número tem WhatsApp?']?.main?.[1]?.[0]?.node, 'Registrar falha do lembrete');
+    assert.strictEqual(lembretes.connections['Calcular pausa anti-ban']?.main?.[0]?.[0]?.node, 'Aguardar cadência');
+    assert.strictEqual(lembretes.connections['Aguardar cadência']?.main?.[0]?.[0]?.node, 'Processar lembretes');
 
     const updOrc = wf.nodes.find((n) => n.name === 'atualizar_orcamento');
     assert.ok(updOrc);
@@ -195,7 +203,7 @@ describe('🔒 Segurança WAHA, n8n e sanitização de payload Hotmart', () => {
   });
 
   it('nó "Enviar lembrete no WhatsApp" usa onError continueErrorOutput e conecta em "Registrar falha do lembrete"', () => {
-    const wf = lerJson<N8nWorkflow>('n8n/finalzap-waha.json');
+    const wf = lerJson<N8nWorkflow>('n8n/finalzap-lembretes.json');
     const enviar = wf.nodes.find((n) => n.name === 'Enviar lembrete no WhatsApp');
     assert.ok(enviar, 'Nó Enviar lembrete no WhatsApp deve existir');
     assert.strictEqual(enviar.onError, 'continueErrorOutput');
@@ -288,6 +296,6 @@ describe('🔒 Segurança WAHA, n8n e sanitização de payload Hotmart', () => {
 
     const wahaWf = lerTexto('n8n/finalzap-waha.json');
     assert.doesNotMatch(wahaWf, /session:\s*'default'/);
-    assert.match(wahaWf, /session:\s*'FinalZap'/);
+    assert.match(lerTexto('n8n/finalzap-lembretes.json'), /session:\s*'FinalZap'/);
   });
 });

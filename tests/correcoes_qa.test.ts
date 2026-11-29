@@ -28,9 +28,11 @@ test('n8n onboarding: checagem de primeiro acesso antes do agente e ferramentas 
 });
 
 test('n8n A11: log do lembrete envia tipo_lembrete e status (colunas NOT NULL)', () => {
-  const campos = no('Registrar log do lembrete').parameters.fieldsUi.fieldValues.map((f: { fieldId: string }) => f.fieldId);
-  assert.ok(campos.includes('tipo_lembrete') && campos.includes('status'));
-  assert.match(no('Montar lembretes').parameters.jsCode, /conta_vencida/);
+  const lembretes = JSON.parse(fs.readFileSync(new URL('../n8n/finalzap-lembretes.json', import.meta.url), 'utf8'));
+  const noL = (nome: string) => lembretes.nodes.find((n: { name: string }) => n.name === nome);
+  for (const n of ['Marcar lembrete enviado', 'Registrar falha do lembrete'])
+    assert.match(noL(n).parameters.jsonBody, /p_status: '\w+', p_tipo: .*tipo_lembrete/);
+  assert.match(noL('Montar lembretes').parameters.jsCode, /conta_vencida/);
 });
 
 test('datas: somarDias atravessa fim de mês e ano sem depender do fuso', () => {
@@ -148,7 +150,8 @@ test('Acesso mensal (n8n): o bot usa verificar_assinatura_ativa, a mesma regra d
   assert.match(busca.parameters.url, /\/rpc\/verificar_assinatura_ativa$/);
   assert.match(busca.parameters.jsonBody, /p_telefone: \$\('Normalizar mensagem'\)\.first\(\)\.json\.telefone/);
   assert.equal(busca.onError, 'continueErrorOutput'); // falha na busca vai para "instabilidade", nunca vira "sem assinatura"
-  assert.equal(no('Assinaturas ativas').parameters.filterString, 'status=in.(Ativo,Cancelado)');
+  const lembretes = JSON.parse(fs.readFileSync(new URL('../n8n/finalzap-lembretes.json', import.meta.url), 'utf8'));
+  assert.equal(lembretes.nodes.find((n: { name: string }) => n.name === 'Assinaturas ativas').parameters.filterString, 'status=in.(Ativo,Cancelado)');
   const fn = new Function('$input', no('Avaliar assinatura').parameters.jsCode);
   const ativa = (json: unknown) => fn({ first: () => ({ json }) })[0].json.ativa;
   assert.equal(ativa(true), true);

@@ -37,7 +37,8 @@ O fluxo principal do FINALZAP utiliza **WAHA (WhatsApp HTTP API)** para a camada
 
 ## 3. Disparo Diário de Lembretes (8h)
 
-No fluxo WAHA, o disparo de lembretes diários às 8h **não necessita de templates aprovados pela Meta**:
-- O nó **`Montar lembretes`** formata a mensagem diretamente em texto.
+Fica no workflow próprio `finalzap-lembretes.json` (fora do fluxo principal) e **não necessita de templates aprovados pela Meta**:
+- **`Contas a lembrar`** e **`Compromissos de hoje`** buscam contas que vencem em até 3 dias (ou vencidas e nunca avisadas) e compromissos agendados para hoje.
+- O nó **`Montar lembretes`** junta tudo numa mensagem por cliente com assinatura ativa.
 - O nó **`Enviar lembrete no WhatsApp`** faz `POST /api/sendText` para `${telefone}@c.us`.
-- Em seguida, atualiza `lembrete_enviado_em` no Supabase e grava o histórico em `logs_lembrete`.
+- Em seguida, a RPC `registrar_lembrete_do_dia` marca `lembrete_enviado_em` e grava o histórico em `logs_lembrete`.

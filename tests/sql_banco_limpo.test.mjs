@@ -33,6 +33,7 @@ const cadeia = [
   '20261128000002_perfis_cadastro_inicial.sql',
   '20261128000003_processar_recorrentes.sql',
   '20261128000004_contas_fixas_dia_1.sql',
+  '20261129000001_lembrete_diario.sql',
 ];
 
 let PGlite;
@@ -620,6 +621,29 @@ describe('Banco limpo: schema mestre + RPCs + RLS', { skip: !PGlite && 'pglite n
 
     await db.exec('set role authenticated');
     await assert.rejects(q(`select public.processar_recorrentes()`));
+    await db.exec('reset role');
+  });
+  it('lembrete diário: marca só o que é do telefone, grava um log por mensagem e só o service_role chama', async () => {
+    const tel = '5531990004444';
+    const outro = '5531990005555';
+    const um = async (sql) => (await q(sql))[0];
+    await db.exec('reset role');
+    const conta = (await um(`insert into public.contas_a_pagar(telefone, descricao, valor, vencimento) values ('${tel}', 'Luz', 90, '2099-07-01') returning id`)).id;
+    const contaOutro = (await um(`insert into public.contas_a_pagar(telefone, descricao, valor, vencimento) values ('${outro}', 'Gás', 40, '2099-07-01') returning id`)).id;
+    const comp = (await um(`insert into public.compromissos(telefone, titulo, inicio, fim) values ('${tel}', 'Dentista', '2099-07-01 14:00-03', '2099-07-01 15:00-03') returning id`)).id;
+    await db.exec('set role service_role');
+    await q(`select public.registrar_lembrete_do_dia('${tel}', 'falhou', 'vencimento_proximo', array['${conta}']::uuid[], array['${comp}']::uuid[], 'sem WhatsApp')`);
+    assert.equal((await um(`select lembrete_enviado_em from public.compromissos where id='${comp}'`)).lembrete_enviado_em, null, 'falha não marca');
+    await q(`select public.registrar_lembrete_do_dia('${tel}', 'enviado', 'vencimento_proximo', array['${conta}','${contaOutro}']::uuid[], array['${comp}']::uuid[])`);
+    assert.ok((await um(`select lembrete_enviado_em from public.contas_a_pagar where id='${conta}'`)).lembrete_enviado_em);
+    assert.ok((await um(`select lembrete_enviado_em from public.compromissos where id='${comp}'`)).lembrete_enviado_em);
+    assert.equal((await um(`select lembrete_enviado_em from public.contas_a_pagar where id='${contaOutro}'`)).lembrete_enviado_em, null, 'conta de outro telefone não é marcada');
+    await q(`select public.registrar_lembrete_do_dia('${tel}', 'enviado', 'lembrete_personalizado', '{}'::uuid[], array['${comp}']::uuid[])`);
+    const logs = await q(`select status, conta_id, detalhes->'compromisso_ids'->>0 c from public.logs_lembrete where telefone='${tel}' order by created_at, status`);
+    assert.equal(logs.length, 3);
+    assert.ok(logs.some((l) => l.conta_id === null && l.c === comp), 'mensagem só com compromisso grava log sem conta');
+    await db.exec('reset role; set role authenticated');
+    await assert.rejects(q(`select public.registrar_lembrete_do_dia('${tel}', 'enviado', 'vencimento_proximo')`));
     await db.exec('reset role');
   });
 });
