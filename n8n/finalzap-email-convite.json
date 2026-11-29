@@ -3,6 +3,7 @@
   "nodes": [
     {
       "parameters": {
+        "authentication": "headerAuth",
         "httpMethod": "POST",
         "path": "finalzap-email-convite",
         "responseMode": "responseNode",
@@ -21,18 +22,6 @@
           "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
           "conditions": [
             {
-              "id": "b2000000-0000-4000-8000-000000000001",
-              "leftValue": "={{ $json.headers['x-webhook-secret'] }}",
-              "rightValue": "={{ $env.FINALZAP_EMAIL_SECRET }}",
-              "operator": { "type": "string", "operation": "equals" }
-            },
-            {
-              "id": "b2000000-0000-4000-8000-000000000002",
-              "leftValue": "={{ $env.FINALZAP_EMAIL_SECRET }}",
-              "rightValue": "",
-              "operator": { "type": "string", "operation": "notEmpty", "singleValue": true }
-            },
-            {
               "id": "b2000000-0000-4000-8000-000000000003",
               "leftValue": "={{ String(($json.body && $json.body.link) ?? '') }}",
               "rightValue": "https://",
@@ -44,7 +33,7 @@
         "options": {}
       },
       "id": "a1000000-0000-4000-8000-000000000002",
-      "name": "Segredo confere?",
+      "name": "Link é https?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [220, 300]
@@ -78,22 +67,22 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { erro: 'nao autorizado' } }}",
-        "options": { "responseCode": 401 }
+        "responseBody": "={{ { erro: 'link invalido' } }}",
+        "options": { "responseCode": 400 }
       },
       "id": "a1000000-0000-4000-8000-000000000005",
-      "name": "Nao autorizado",
+      "name": "Link inválido",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [440, 420]
     }
   ],
   "connections": {
-    "Receber convite": { "main": [[{ "node": "Segredo confere?", "type": "main", "index": 0 }]] },
-    "Segredo confere?": {
+    "Receber convite": { "main": [[{ "node": "Link é https?", "type": "main", "index": 0 }]] },
+    "Link é https?": {
       "main": [
         [{ "node": "Enviar e-mail (Gmail)", "type": "main", "index": 0 }],
-        [{ "node": "Nao autorizado", "type": "main", "index": 0 }]
+        [{ "node": "Link inválido", "type": "main", "index": 0 }]
       ]
     },
     "Enviar e-mail (Gmail)": { "main": [[{ "node": "OK", "type": "main", "index": 0 }]] }

@@ -116,6 +116,82 @@ describe('🔒 Segurança WAHA, n8n e sanitização de payload Hotmart', () => {
     });
     assert.strictEqual(lidComAlt.length, 1);
     assert.strictEqual(lidComAlt[0].json.telefone, '5511988887777');
+
+    // Payload real WAHA/2026.10.1 (engine GOWS) com SenderAlt + sufixo :23 e áudio PTT
+    const gowsLid = rodar({
+      id: 'false_133110096236612@lid_3EB0B0089BA9DE4E42F0BE',
+      from: '133110096236612@lid',
+      hasMedia: true,
+      media: { url: 'http://localhost:3000/api/files/FinalZap/AUDIO1.oga?token=abc', mimetype: 'audio/ogg; codecs=opus' },
+      _data: { Info: { SenderAlt: '553384282601:23@s.whatsapp.net', MediaType: 'ptt' } },
+    });
+    assert.strictEqual(gowsLid.length, 1);
+    assert.strictEqual(gowsLid[0].json.telefone, '5533984282601');
+    assert.strictEqual(gowsLid[0].json.telefone_alt, '553384282601');
+    assert.strictEqual(gowsLid[0].json.chat_id, '553384282601@c.us');
+    assert.strictEqual(gowsLid[0].json.tipo, 'audio');
+    assert.strictEqual(
+      gowsLid[0].json.audio_url,
+      'https://meu-waha.xiekee.easypanel.host/api/files/FinalZap/AUDIO1.oga?token=abc',
+    );
+
+    // @s.whatsapp.net direto e áudio sem media.url nunca entra como tipo 'audio'
+    const sWhatsappNet = rodar({ id: 'm7', from: '5511988887777@s.whatsapp.net', body: 'oi' });
+    assert.strictEqual(sWhatsappNet.length, 1);
+    assert.strictEqual(sWhatsappNet[0].json.chat_id, '5511988887777@c.us');
+
+    const audioSemUrl = rodar({
+      id: 'm8',
+      from: '5511988887777@c.us',
+      hasMedia: true,
+      media: { mimetype: 'audio/ogg' },
+    });
+    assert.strictEqual(audioSemUrl.length, 1);
+    assert.strictEqual(audioSemUrl[0].json.tipo, 'outro');
+    assert.strictEqual(audioSemUrl[0].json.audio_url, null);
+  });
+
+  it('portão inicial aceita @c.us, @s.whatsapp.net e @lid, bloqueia IsGroup e converte LID ao normalizar', () => {
+    const wf = lerJson<N8nWorkflow>('n8n/finalzap-waha.json');
+    const gate = wf.nodes.find((n) => n.name === 'É mensagem de usuário?');
+    assert.ok(gate);
+    const exprRaw = String((gate.parameters.conditions as { conditions: Array<{ leftValue: string }> }).conditions[0].leftValue);
+    const expr = exprRaw.trim().replace(/^=\{\{\s*/, '').replace(/\s*\}\}$/, '');
+    const fn = new Function('$json', `return (${expr});`) as (j: unknown) => string;
+
+    assert.strictEqual(fn({ body: { event: 'message', payload: { id: '1', fromMe: false, from: '55119@c.us' } } }), '1');
+    assert.strictEqual(fn({ body: { event: 'message', payload: { id: '2', fromMe: false, from: '55119@s.whatsapp.net' } } }), '2');
+    assert.strictEqual(fn({ body: { event: 'message', payload: { id: '3', fromMe: false, from: '123@lid' } } }), '3');
+    assert.strictEqual(
+      fn({ body: { event: 'message', payload: { id: '4', fromMe: false, from: '123@c.us', _data: { Info: { IsGroup: true } } } } }),
+      '',
+    );
+
+    // LID vira telefone dentro do Normalizar mensagem, sem IF nem chamada extra ao WAHA
+    assert.strictEqual(wf.connections['É mensagem de usuário?']?.main?.[0]?.[0]?.node, 'Normalizar mensagem');
+    assert.ok(!wf.nodes.some((n) => n.name === 'É mensagem de LID?' || n.name === 'Resolver LID no WAHA'));
+  });
+
+  it('fluxo usa HTTP Request nativo (sem community node WAHA), loop anti-ban nos lembretes e $1 em atualizar_orcamento', () => {
+    const wf = lerJson<N8nWorkflow>('n8n/finalzap-waha.json');
+    const communityWaha = wf.nodes.filter((n) => /n8n-nodes-waha/i.test(n.type));
+    assert.deepStrictEqual(communityWaha, []);
+
+    assert.strictEqual(wf.connections['Montar lembretes']?.main?.[0]?.[0]?.node, 'Processar lembretes');
+    assert.strictEqual(wf.connections['Processar lembretes']?.main?.[1]?.[0]?.node, 'Verificar WhatsApp do lembrete');
+    assert.strictEqual(wf.connections['Verificar WhatsApp do lembrete']?.main?.[0]?.[0]?.node, 'Número tem WhatsApp?');
+    assert.strictEqual(wf.connections['Número tem WhatsApp?']?.main?.[0]?.[0]?.node, 'Enviar lembrete no WhatsApp');
+    assert.strictEqual(wf.connections['Número tem WhatsApp?']?.main?.[1]?.[0]?.node, 'Registrar falha do lembrete');
+    assert.strictEqual(wf.connections['Registrar log do lembrete']?.main?.[0]?.[0]?.node, 'Calcular pausa anti-ban');
+    assert.strictEqual(wf.connections['Calcular pausa anti-ban']?.main?.[0]?.[0]?.node, 'Aguardar cadência');
+    assert.strictEqual(wf.connections['Aguardar cadência']?.main?.[0]?.[0]?.node, 'Processar lembretes');
+
+    const updOrc = wf.nodes.find((n) => n.name === 'atualizar_orcamento');
+    assert.ok(updOrc);
+    assert.match(String(updOrc.parameters.filterString), /categoria=eq\.\$1/);
+    assert.doesNotMatch(String(updOrc.parameters.filterString), /encodeURIComponent/);
+    const params = updOrc.parameters.filterStringParameters as { values?: Array<{ value: string }> } | undefined;
+    assert.strictEqual(params?.values?.length, 1);
   });
 
   it('nó "Enviar lembrete no WhatsApp" usa onError continueErrorOutput e conecta em "Registrar falha do lembrete"', () => {
@@ -132,8 +208,11 @@ describe('🔒 Segurança WAHA, n8n e sanitização de payload Hotmart', () => {
 
   it('finalzap-email-convite.json escapa HTML (&, <, >, ", \') e exige https:// em link', () => {
     const wf = lerJson<N8nWorkflow>('n8n/finalzap-email-convite.json');
-    const gate = wf.nodes.find((n) => n.name === 'Segredo confere?');
-    assert.ok(gate, 'Nó Segredo confere? deve existir');
+    const webhook = wf.nodes.find((n) => n.name === 'Receber convite');
+    assert.equal(webhook?.parameters.authentication, 'headerAuth', 'Segredo vem da credencial Header Auth, não de $env');
+    assert.doesNotMatch(JSON.stringify(wf), /\$env/);
+    const gate = wf.nodes.find((n) => n.name === 'Link é https?');
+    assert.ok(gate, 'Nó Link é https? deve existir');
     const conditions = (gate.parameters.conditions as { conditions: Array<{ leftValue: string; rightValue: string; operator: { operation: string } }> }).conditions;
     const condHttps = conditions.find(
       (c) => c.leftValue.includes('body.link') && c.operator?.operation === 'startsWith' && c.rightValue === 'https://'

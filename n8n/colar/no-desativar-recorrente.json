@@ -1,0 +1,50 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "DESATIVA um ganho ou conta fixa (recorrente) do cliente para que ele pare de ser lançado nos próximos meses. OBRIGATÓRIO: primeiro use consultar_recorrentes, identifique o item e use o id exato. Só execute depois que o cliente confirmar explicitamente. Não apaga lançamentos nem contas já criados. Se retornar zero linhas, o item não existe, já estava desativado ou não pertence ao cliente: não confirme a desativação.",
+        "operation": "update",
+        "tableId": "lancamentos_recorrentes",
+        "filterType": "string",
+        "filterString": "id=eq.$1&telefone=eq.$2&ativo=eq.true",
+        "filterStringParameters": {
+          "values": [
+            {
+              "value": "={{ $fromAI('id_recorrente','ID exato retornado por consultar_recorrentes') }}"
+            },
+            {
+              "value": "={{ $('Normalizar mensagem').first().json.telefone }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "ativo",
+              "fieldValue": "={{ false }}"
+            },
+            {
+              "fieldId": "updated_at",
+              "fieldValue": "={{ $now.toISO() }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        24080,
+        5104
+      ],
+      "name": "desativar_recorrente",
+      "credentials": {
+        "supabaseApi": {
+          "id": "HiOKFKfBJJPgN1X4",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "connections": {}
+}

@@ -123,7 +123,7 @@ export default function Administrador() {
       setOpenaiCusto(json);
     } catch (e) {
       setOpenaiCusto(null);
-      setOpenaiErro(e instanceof Error && e.message === 'Sessão expirada.' ? 'Sessão expirada.' : 'Não foi possível consultar os custos da OpenAI.');
+      setOpenaiErro(e instanceof Error && e.message !== 'Falha na consulta.' ? e.message : 'Não foi possível consultar os custos da OpenAI.');
     }
   };
 

@@ -32,13 +32,18 @@ Arquitetura em produção:
    17. `supabase/migrations/20261123000001_compromissos.sql`
    18. `supabase/migrations/20261125000001_credenciais_waha.sql`
    19. `supabase/migrations/20261125000002_hardening_producao.sql` (RLS por assinatura ativa, LGPD, storage; **obrigatória**)
+   20. `supabase/migrations/20261125000003_waha_webhook_url_banco.sql`
+   21. `supabase/migrations/20261128000001_realtime_usuario.sql`
+   22. `supabase/migrations/20261128000002_perfis_cadastro_inicial.sql`
+   23. `supabase/migrations/20261128000003_processar_recorrentes.sql`
+   24. `supabase/migrations/20261128000004_contas_fixas_dia_1.sql`
 
    As demais migrações em `supabase/migrations/` (2026-03) são do modelo antigo em inglês e **não** são necessárias.
-   Depois de rodar, confira em **Database > Migrations** (ou `select` nas tabelas `compromissos` e `vinculos_whatsapp`) que as 19 foram aplicadas, sobretudo a última.
+   Depois de rodar, confira em **Database > Migrations** (ou `select` nas tabelas `compromissos` e `vinculos_whatsapp`) que as 24 foram aplicadas, sobretudo a 19 (`hardening_producao`).
 3. **Authentication > URL Configuration**:
    - **Site URL:** `https://SEU-DOMINIO` (o mesmo valor de `APP_URL`).
    - **Redirect URLs:** `https://SEU-DOMINIO/definir-senha` e `https://SEU-DOMINIO/**`. Sem isso o link do convite não abre a tela de definir senha.
-4. **E-mail do convite:** quem envia é o n8n, não o Supabase (o Supabase só gera o link). Importe `n8n/finalzap-email-convite.json`, conecte a credencial Gmail, defina `FINALZAP_EMAIL_SECRET` no n8n, ative o workflow e copie a URL de produção do webhook para `N8N_EMAIL_WEBHOOK_URL` (e o segredo para `N8N_EMAIL_WEBHOOK_SECRET`) na Vercel. O texto do e-mail fica no nó do Gmail.
+4. **E-mail do convite:** quem envia é o n8n, não o Supabase (o Supabase só gera o link). Importe `n8n/finalzap-email-convite.json`, conecte a credencial Gmail, crie no nó `Receber convite` uma credencial **Header Auth** com nome `x-webhook-secret` e um segredo longo como valor, ative o workflow e copie a URL de produção do webhook para `N8N_EMAIL_WEBHOOK_URL` (e o segredo para `N8N_EMAIL_WEBHOOK_SECRET`) na Vercel. O texto do e-mail fica no nó do Gmail.
 5. **Login com Google** (botão "Continuar com Google" no painel):
    1. No [Google Cloud Console](https://console.cloud.google.com/apis/credentials), em **APIs e serviços > Credenciais**, crie (ou reutilize) um **ID do cliente OAuth** do tipo **Aplicativo da Web**. Recomendado: um cliente **só para o painel**, separado do que o n8n usa.
    2. Em **URIs de redirecionamento autorizados**, adicione `https://SEU-PROJETO.supabase.co/auth/v1/callback` (o endereço de callback aparece em Supabase > Authentication > Providers > Google). Em **Origens JavaScript autorizadas**, adicione `https://SEU-DOMINIO`.
@@ -68,7 +73,7 @@ Arquitetura em produção:
    | `SUPABASE_SERVICE_ROLE_KEY` | sim | **Segredo.** Funções do servidor. Nunca em variável `VITE_*` |
    | `APP_URL` | sim | URL pública do painel, usada no link do convite (`https://SEU-DOMINIO`) |
    | `N8N_EMAIL_WEBHOOK_URL` | sim | URL de produção do webhook do n8n que envia o e-mail do convite |
-   | `N8N_EMAIL_WEBHOOK_SECRET` | sim | Segredo (header `x-webhook-secret`), igual a `FINALZAP_EMAIL_SECRET` no n8n |
+   | `N8N_EMAIL_WEBHOOK_SECRET` | sim | Segredo (header `x-webhook-secret`), igual ao valor da credencial Header Auth do nó `Receber convite` no n8n |
    | `HOTMART_HOTTOK` | sim | Token do webhook (Hotmart > Webhook > Autenticação). Sem ele o webhook recusa tudo |
    | `ALLOWED_ORIGINS` | sim | Origens permitidas por CORS nos endpoints `api/admin/*` (`https://SEU-DOMINIO`) |
    | `CREDENCIAIS_ENCRYPTION_KEY` | sim (produção) | Segredo longo (32+ bytes) que cifra, em AES-256-GCM, as credenciais salvas no painel admin (OpenAI, WAHA). Trocar depois invalida as já salvas |
@@ -102,7 +107,7 @@ O WhatsApp roda pelo **WAHA** (não há mais Meta Cloud API). Siga `n8n/README.m
 1. Importe no n8n `n8n/finalzap-waha.json` (principal), `n8n/finalzap-agente-agenda.json` e `n8n/finalzap-cancelar-assinatura-hotmart.json` (sub-workflows), além de `n8n/finalzap-email-convite.json`.
 2. Crie as credenciais: "Supabase FINALZAP" (service_role, **só no n8n**), `Waha api` (Header Auth, header `X-Api-Key`), OpenAI e Gmail.
 3. No painel admin do FinalZap (aba de credenciais), salve `WAHA_URL`, `WAHA_API_KEY` e, se quiser, `WAHA_WEBHOOK_SECRET`. Eles ficam cifrados no banco (`CREDENCIAIS_ENCRYPTION_KEY`).
-4. Pelo painel admin, inicie a sessão `default`, leia o QR Code com o número do FinalZap e registre a URL de produção do webhook do n8n (`/webhook/finalzap-waha`). O webhook exige o header `X-Api-Key`.
+4. Pelo painel admin, inicie a sessão `FinalZap`, leia o QR Code com o número do FinalZap e registre a URL de produção do webhook do n8n (`/webhook/finalzap-waha`). O webhook exige o header `X-Api-Key`.
 5. Os lembretes diários das 8h são texto simples via WAHA; não precisam de template aprovado.
 
 ## 5. Checagem depois do deploy

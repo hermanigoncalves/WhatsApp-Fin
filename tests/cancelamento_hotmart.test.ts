@@ -85,6 +85,7 @@ function executarAvaliarEtapa(
   const fn = new Function('$', '$input', 'DateTime', jsCode);
   const $ = (nome: string) => ({
     first: () => ({ json: nome === 'Quando chamado pelo FINALZAP' ? entrada : {} }),
+    all: () => [], // saída de erro da busca vazia
   });
   const $input = {
     all: () => linhas.map((json) => ({ json })),
@@ -224,6 +225,10 @@ describe('Regras e fluxos n8n de cancelamento na Hotmart', () => {
     const avaliar = subWf.nodes.find((n) => n.name === 'Avaliar assinatura e etapa');
     assert.ok(avaliar);
     const jsCode = String(avaliar.parameters.jsCode);
+
+    // busca falhou: só o ramo "Retornar erro técnico" responde, sem "nao_encontrada" em paralelo
+    const comErro = () => ({ first: () => ({ json: {} }), all: (saida: number) => (saida === 1 ? [{ json: { error: 'timeout' } }] : []) });
+    assert.deepEqual(new Function('$', '$input', 'DateTime', jsCode)(comErro, { all: () => [{ json: {} }] }, criarLuxonFake()), []);
 
     const entradaBase = { telefone: '5511987654321', telefone_alt: '551187654321', confirmacao_explicita: false };
 

@@ -143,18 +143,17 @@ test('Hotmart real: payload sem e-mail nem id de evento continua sendo ignorado'
   assert.equal(lerWebhook({ event: 'SUBSCRIPTION_CANCELLATION', data: { product: { id: 1 }, subscriber: {} } }), null);
 });
 
-test('Acesso mensal (n8n): Cancelado só vale dentro do período pago e a busca inclui Ativo e Cancelado', () => {
-  assert.match(no('Buscar assinatura').parameters.filterString, /status=in\.\(Ativo,Cancelado\)/);
+test('Acesso mensal (n8n): o bot usa verificar_assinatura_ativa, a mesma regra do painel', () => {
+  const busca = no('Buscar assinatura');
+  assert.match(busca.parameters.url, /\/rpc\/verificar_assinatura_ativa$/);
+  assert.match(busca.parameters.jsonBody, /p_telefone: \$\('Normalizar mensagem'\)\.first\(\)\.json\.telefone/);
+  assert.equal(busca.onError, 'continueErrorOutput'); // falha na busca vai para "instabilidade", nunca vira "sem assinatura"
   assert.equal(no('Assinaturas ativas').parameters.filterString, 'status=in.(Ativo,Cancelado)');
-  const codigo = no('Avaliar assinatura').parameters.jsCode;
-  const avaliar = new Function('$input', codigo);
-  const ev = (status: string, dias: number | null) => ({
-    json: { telefone: '5511999990000', status, data_vencimento: dias === null ? null : new Date(Date.now() + dias * 864e5).toISOString() },
-  });
-  const ativa = (...linhas: ReturnType<typeof ev>[]) => avaliar({ all: () => linhas })[0].json.ativa;
-  assert.equal(ativa(ev('Ativo', 5)), true);
-  assert.equal(ativa(ev('Ativo', -1)), false); // sem renovação
-  assert.equal(ativa(ev('Cancelado', 5)), true); // cancelou, mas o mês pago continua
-  assert.equal(ativa(ev('Cancelado', -1)), false);
-  assert.equal(ativa(ev('Cancelado', null)), false);
+  const fn = new Function('$input', no('Avaliar assinatura').parameters.jsCode);
+  const ativa = (json: unknown) => fn({ first: () => ({ json }) })[0].json.ativa;
+  assert.equal(ativa(true), true);
+  assert.equal(ativa({ data: true }), true);
+  assert.equal(ativa(false), false);
+  assert.equal(ativa({ data: false }), false);
+  assert.equal(ativa({}), false);
 });

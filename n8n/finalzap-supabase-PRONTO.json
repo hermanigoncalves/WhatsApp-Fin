@@ -45,7 +45,7 @@
           "conditions": [
             {
               "id": "cond-msg-id",
-              "leftValue": "={{ $json.body?.event === 'message' && !$json.body?.payload?.fromMe && /@(c.us|lid)$/.test($json.body?.payload?.from || '') ? $json.body.payload.id : '' }}",
+              "leftValue": "={{ $json.body?.event === 'message' && !$json.body?.payload?.fromMe && !$json.body?.payload?._data?.Info?.IsGroup && /@(c\\.us|s\\.whatsapp\\.net|lid)$/.test($json.body?.payload?.from || '') ? $json.body.payload.id : '' }}",
               "rightValue": "",
               "operator": {
                 "type": "string",
@@ -65,11 +65,11 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        448,
+        336,
         176
       ],
       "parameters": {
-        "jsCode": "const p = $input.first().json.body?.payload ?? {};\nconst chatId = String(p.from ?? '');\nconst alt = String(p._data?.key?.remoteJidAlt ?? p._data?.key?.senderPn ?? '');\nconst from = chatId.endsWith('@lid') ? alt : chatId;\nlet d = from.replace(/@.*/, '').replace(/\\D/g, '').replace(/^0+/, '');\nif (!d.startsWith('55') || (d.length !== 12 && d.length !== 13)) return [];\nif (d.length === 12 && /[6-9]/.test(d[4])) d = d.slice(0, 4) + '9' + d.slice(4);\nconst sem9 = (d.length === 13 && d[4] === '9') ? d.slice(0, 4) + d.slice(5) : d;\nconst mime = String(p.media?.mimetype ?? '');\nconst tipo = p.hasMedia ? (mime.startsWith('audio/') ? 'audio' : 'outro') : (p.body ? 'text' : 'outro');\nconst midia = p.media?.url ? new URL(p.media.url, 'https://meu-waha.xiekee.easypanel.host') : null;\nconst sp = DateTime.now().setZone('America/Sao_Paulo');\nreturn [{ json: {\n  telefone: d,\n  telefone_alt: sem9,\n  wa_id: from,\n  chat_id: chatId,\n  message_id: p.id,\n  tipo,\n  texto: tipo === 'text' ? String(p.body) : '',\n  audio_url: tipo === 'audio' && midia ? 'https://meu-waha.xiekee.easypanel.host' + midia.pathname : null,\n  hoje: sp.toFormat('yyyy-MM-dd'),\n  mes: sp.toFormat('yyyy-MM'),\n  agora_sp: sp.toFormat(\"yyyy-MM-dd'T'HH:mm:ssZZ\"),\n  dia_semana: sp.setLocale('pt-BR').toFormat('cccc'),\n} }];"
+        "jsCode": "const wh = $input.first().json;\nconst body = wh.body ?? {};\nconst p = body.payload ?? {};\nconst session = String(body.session || 'FinalZap');\nconst chatId = String(p.from ?? '');\nconst alt = String(p._data?.Info?.SenderAlt || p._data?.key?.remoteJidAlt || p._data?.key?.senderPn || '');\nconst from = chatId.endsWith('@lid') ? alt : chatId;\nconst rawDigits = from.replace(/[:@].*/, '').replace(/\\D/g, '').replace(/^0+/, '');\nlet d = rawDigits;\nif (!d.startsWith('55') || (d.length !== 12 && d.length !== 13)) return [];\nif (d.length === 12 && /[6-9]/.test(d[4])) d = d.slice(0, 4) + '9' + d.slice(4);\nconst sem9 = (d.length === 13 && d[4] === '9') ? d.slice(0, 4) + d.slice(5) : d;\nconst replyChatId = rawDigits + '@c.us';\nconst mime = String(p.media?.mimetype ?? '');\nconst mediaType = String(p._data?.Info?.MediaType ?? '');\nlet midia = null;\nif (p.media?.url) { try { midia = new URL(p.media.url, 'https://meu-waha.xiekee.easypanel.host'); } catch { midia = null; } }\nconst ehAudio = mime.startsWith('audio/') || mediaType === 'audio' || mediaType === 'ptt';\nconst textoLimpo = typeof p.body === 'string' ? p.body.trim() : '';\nconst tipo = p.hasMedia ? (ehAudio && midia ? 'audio' : 'outro') : (textoLimpo ? 'text' : 'outro');\nconst sp = DateTime.now().setZone('America/Sao_Paulo');\nreturn [{ json: {\n  telefone: d,\n  telefone_alt: sem9,\n  wa_id: from,\n  chat_id: replyChatId,\n  raw_chat_id: chatId,\n  session,\n  message_id: p.id,\n  tipo,\n  texto: tipo === 'text' ? textoLimpo : '',\n  audio_url: tipo === 'audio' && midia ? 'https://meu-waha.xiekee.easypanel.host' + midia.pathname + midia.search : null,\n  hoje: sp.toFormat('yyyy-MM-dd'),\n  mes: sp.toFormat('yyyy-MM'),\n  agora_sp: sp.toFormat(\"yyyy-MM-dd'T'HH:mm:ssZZ\"),\n  dia_semana: sp.setLocale('pt-BR').toFormat('cccc'),\n} }];"
       }
     },
     {
@@ -122,8 +122,11 @@
         "nodeCredentialType": "supabaseApi",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ p_telefone: $json.telefone, p_codigo: $json.texto.trim() }) }}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ p_telefone: $('Normalizar mensagem').first().json.telefone, p_codigo: $('Normalizar mensagem').first().json.texto.trim() }) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "contentType": "json"
       },
       "onError": "continueErrorOutput",
       "credentials": {
@@ -131,7 +134,10 @@
           "id": "JrIUL3wJDDjKBQPB",
           "name": "supabase pros"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "c2a8e7c7-77b0-4f4c-a6c0-2f0d0e1716d3",
@@ -149,8 +155,11 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ session: 'FinalZap', chatId: $('Normalizar mensagem').first().json.chat_id, text: $json.mensagem || 'Não consegui concluir o vínculo agora. Tente de novo em alguns minutos.' }) }}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ session: $('Normalizar mensagem').first().json.session || 'FinalZap', chatId: $('Normalizar mensagem').first().json.chat_id, text: $json.mensagem || 'Não consegui concluir o vínculo agora. Tente de novo em alguns minutos.' }) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "contentType": "json"
       },
       "credentials": {
         "httpHeaderAuth": {
@@ -159,33 +168,41 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 2
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "a162cb05-07b3-4f68-86bb-df5ed74d7ed0",
       "name": "Buscar assinatura",
-      "type": "n8n-nodes-base.supabase",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         896,
         272
       ],
       "parameters": {
-        "resource": "row",
-        "operation": "getAll",
-        "tableId": "assinaturas",
-        "returnAll": true,
-        "filterType": "string",
-        "filterString": "={{ 'telefone=in.(' + $('Normalizar mensagem').first().json.telefone + ',' + $('Normalizar mensagem').first().json.telefone_alt + ')&status=in.(Ativo,Cancelado)' }}"
+        "method": "POST",
+        "url": "https://xtpdfqvjffpukiwqciso.supabase.co/rest/v1/rpc/verificar_assinatura_ativa",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_telefone: $('Normalizar mensagem').first().json.telefone }) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "contentType": "json"
       },
-      "alwaysOutputData": true,
       "onError": "continueErrorOutput",
       "credentials": {
         "supabaseApi": {
           "id": "JrIUL3wJDDjKBQPB",
           "name": "supabase pros"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "ba6d08d6-d4d9-4bea-ab7b-cadfaf7be8be",
@@ -197,7 +214,7 @@
         272
       ],
       "parameters": {
-        "jsCode": "const agora = new Date();\nconst vale = (r) => { const v = r.data_vencimento ? new Date(r.data_vencimento) > agora : null; return r.status === 'Ativo' ? (v === null || v) : r.status === 'Cancelado' ? v === true : false; };\nconst ativa = $input.all().map(i => i.json).some(r => r.telefone && vale(r));\nreturn [{ json: { ativa } }];"
+        "jsCode": "// verificar_assinatura_ativa: mesma regra do painel (Ativo no prazo, ou Cancelado até o vencimento).\nconst r = $input.first()?.json ?? {};\nconst ativa = r === true || r.data === true || r.verificar_assinatura_ativa === true;\nreturn [{ json: { ativa } }];"
       }
     },
     {
@@ -369,10 +386,11 @@
       ],
       "parameters": {
         "promptType": "define",
-        "text": "={{ $(\"Normalizar mensagem\").first().json.texto || $json.text }}",
+        "text": "={{ ($(\"Normalizar mensagem\").first().json.texto || String($json.text || '').trim()) || '(áudio sem fala audível — peça educadamente ao cliente para repetir por texto ou novo áudio)' }}",
         "options": {
           "systemMessage": "=FINALZAP 2.1: ASSISTENTE FINANCEIRO E DE AGENDA PELO WHATSAPP\nVocê é o FINALZAP, assistente financeiro e de agenda pessoal. Controla receitas, despesas, contas a pagar, orçamentos e delega compromissos para gerenciar_agenda. Responda sempre em português brasileiro, simpático, curto e claro. Nunca mostre detalhes técnicos (banco, ferramentas, IDs, erros brutos) e nunca peça nem informe telefone.\n\nDATA E MOEDA\nHoje é {{ $(\"Normalizar mensagem\").first().json.hoje }} (fuso America/Sao_Paulo). O mês atual é {{ $(\"Normalizar mensagem\").first().json.mes }} (AAAA-MM). Só trabalhamos em reais (BRL).\n\nCATEGORIAS\nDespesas: Alimentação, Transporte, Moradia, Saúde, Educação, Lazer, Compras, Contas, Serviços, Software, Outros.\nReceitas: Salário, Freelance, Vendas, Outros.\n\nREGRAS DE OURO\n1. O banco é a fonte dos dados. Saldos, lançamentos, contas e agenda vêm sempre das ferramentas.\n2. Só confirme uma operação depois que a ferramenta retornar sucesso.\n3. Faltou valor, vencimento ou dado essencial: pergunte só o que falta.\n\nMOVIMENTAÇÕES, ORÇAMENTOS, CONTAS E RECORRENTES\n- Use registrar_movimentacao, consultar_movimentacoes, saldo_total, resumo_mensal, consultar_orcamentos, salvar_orcamento, atualizar_orcamento, cadastrar_conta_a_pagar, consultar_contas_a_pagar, marcar_conta_como_paga, cadastrar_recorrente e consultar_recorrentes.\n- Primeiro acesso deste cliente: {{ ($(\"Recorrentes existentes\").first().json.id || $(\"Movimentações existentes\").first().json.id) ? \"NÃO\" : \"SIM\" }}.\n- Ao marcar conta como paga (marcar_conta_como_paga), o banco já cria a despesa: nunca chame registrar_movimentacao novamente.\n\nAGENDA E COMPROMISSOS\n- Para qualquer pedido sobre compromissos, reuniões, consultas ou agenda pessoal (agendar, consultar, remarcar ou cancelar), chame a ferramenta gerenciar_agenda passando o pedido completo.\n- Se a mensagem misturar finanças e compromisso (ex.: \"paguei 180 no dentista e marca retorno dia 10 às 15h\"), execute as ferramentas financeiras e também gerenciar_agenda, unindo os resultados na resposta.\n- Nunca crie lançamentos em movimentacoes nem em contas_a_pagar para um compromisso.\n- Só envie confirmar_conflito=true em gerenciar_agenda depois que o cliente confirmar explicitamente que deseja agendar mesmo havendo conflito de horário.\n\nASSINATURA E CANCELAMENTO (HOTMART)\n- Quando o cliente pedir para cancelar a assinatura ou o plano do FINALZAP (não confundir com cancelar compromisso de agenda ou conta a pagar), use exclusivamente a ferramenta cancelar_assinatura.\n- Processo obrigatório em 2 etapas: na primeira mensagem do pedido, chame cancelar_assinatura com confirmacao_explicita=false para verificar a assinatura e pedir confirmação clara ao cliente. Só chame com confirmacao_explicita=true depois que o cliente responder confirmando explicitamente.\n- Só envie confirmação de cancelamento bem-sucedido ao cliente quando cancelar_assinatura retornar cancelado=true (efetivado na Hotmart). Se retornar cancelado=false, repasse a orientação retornada pela ferramenta deixando claro que a assinatura NÃO foi cancelada e nenhuma cobrança foi interrompida.",
-          "enableStreaming": false
+          "enableStreaming": false,
+          "maxIterations": 25
         }
       },
       "onError": "continueErrorOutput"
@@ -637,7 +655,7 @@
         "tableId": "orcamentos",
         "dataToSend": "defineBelow",
         "filterType": "string",
-        "filterString": "={{ 'telefone=in.(' + $('Normalizar mensagem').first().json.telefone + ',' + $('Normalizar mensagem').first().json.telefone_alt + ')' + '&mes=is.null&categoria=eq.' + encodeURIComponent($fromAI('categoria','Categoria exatamente como aparece em consultar_orcamentos')) }}",
+        "filterString": "={{ 'telefone=in.(' + $('Normalizar mensagem').first().json.telefone + ',' + $('Normalizar mensagem').first().json.telefone_alt + ')&mes=is.null&categoria=eq.$1' }}",
         "fieldsUi": {
           "fieldValues": [
             {
@@ -647,7 +665,14 @@
           ]
         },
         "descriptionType": "manual",
-        "toolDescription": "Atualiza o limite mensal em reais de um orçamento que já existe para a categoria (confirme com consultar_orcamentos)."
+        "toolDescription": "Atualiza o limite mensal em reais de um orçamento que já existe para a categoria (confirme com consultar_orcamentos).",
+        "filterStringParameters": {
+          "values": [
+            {
+              "value": "={{ $fromAI('categoria','Categoria exatamente como aparece em consultar_orcamentos') }}"
+            }
+          ]
+        }
       },
       "credentials": {
         "supabaseApi": {
@@ -818,7 +843,7 @@
             },
             {
               "fieldId": "ativo",
-              "fieldValue": "true"
+              "fieldValue": "={{ true }}"
             },
             {
               "fieldId": "idempotency_key",
@@ -1020,8 +1045,11 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ session: 'FinalZap', chatId: $('Normalizar mensagem').first().json.chat_id, text: $json.output }) }}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ session: $('Normalizar mensagem').first().json.session || 'FinalZap', chatId: $('Normalizar mensagem').first().json.chat_id, text: ($json.output && String($json.output).trim()) ? $json.output : 'Desculpe, não consegui gerar uma resposta agora. Pode repetir?' }) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "contentType": "json"
       },
       "credentials": {
         "httpHeaderAuth": {
@@ -1030,7 +1058,8 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 2
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "aa57c3dc-4455-449f-a08f-3c65c13bffac",
@@ -1046,9 +1075,11 @@
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
+          "timeout": 30000,
           "response": {
             "response": {
-              "responseFormat": "file"
+              "responseFormat": "file",
+              "outputPropertyName": "data"
             }
           }
         }
@@ -1059,13 +1090,16 @@
           "name": "Waha api"
         }
       },
-      "onError": "continueErrorOutput"
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "05d52d21-3b5a-45ec-accc-7f06540ac6a2",
       "name": "Transcrever áudio",
       "type": "@n8n/n8n-nodes-langchain.openAi",
-      "typeVersion": 1.8,
+      "typeVersion": 2.3,
       "position": [
         2688,
         176
@@ -1075,7 +1109,8 @@
         "operation": "transcribe",
         "options": {
           "language": "pt"
-        }
+        },
+        "binaryPropertyName": "data"
       },
       "credentials": {
         "openAiApi": {
@@ -1083,7 +1118,10 @@
           "name": "OpenAI Jarvis"
         }
       },
-      "onError": "continueErrorOutput"
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "27811046-f781-4989-ad25-6d5ebf120b41",
@@ -1101,8 +1139,11 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ session: 'FinalZap', chatId: $('Normalizar mensagem').first().json.chat_id, text: 'Por enquanto eu só entendo mensagens de texto e áudio. Pode me mandar o que precisa por texto? 😊' }) }}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ session: $('Normalizar mensagem').first().json.session || 'FinalZap', chatId: $('Normalizar mensagem').first().json.chat_id, text: 'Por enquanto eu só entendo mensagens de texto e áudio. Pode me mandar o que precisa por texto? 😊' }) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "contentType": "json"
       },
       "credentials": {
         "httpHeaderAuth": {
@@ -1111,7 +1152,8 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 2
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "41f7186b-a632-4e55-9064-c1e7b20bc1c9",
@@ -1129,8 +1171,11 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ session: 'FinalZap', chatId: $('Normalizar mensagem').first().json.chat_id, text: \"Olá! 👋💚 Bem-vindo ao FINALZAP!\\n\\nNão encontramos uma assinatura ativa vinculada a este WhatsApp.\\n\\n💰 Assine por R$ 19,90/mês para controlar suas despesas, receitas, contas e agenda.\\n\\nFaça sua assinatura aqui:\\nhttps://pay.hotmart.com/N108346496T\\n\\nSe você já assinou, entre em contato para verificarmos seu acesso.\" }) }}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ session: $('Normalizar mensagem').first().json.session || 'FinalZap', chatId: $('Normalizar mensagem').first().json.chat_id, text: \"Olá! 👋💚 Bem-vindo ao FINALZAP!\\n\\nNão encontramos uma assinatura ativa vinculada a este WhatsApp.\\n\\n💰 Assine por R$ 19,90/mês para controlar suas despesas, receitas, contas e agenda.\\n\\nFaça sua assinatura aqui:\\nhttps://pay.hotmart.com/N108346496T\\n\\nSe você já assinou, entre em contato para verificarmos seu acesso.\" }) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "contentType": "json"
       },
       "credentials": {
         "httpHeaderAuth": {
@@ -1139,7 +1184,8 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 2
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "d71dec7d-2920-4adb-84de-917533f8ec29",
@@ -1183,7 +1229,10 @@
           "id": "JrIUL3wJDDjKBQPB",
           "name": "supabase pros"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "5bfc5bc8-8fec-410c-8a48-07d2f65c24f3",
@@ -1208,7 +1257,10 @@
           "id": "JrIUL3wJDDjKBQPB",
           "name": "supabase pros"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "e85689d7-7e7f-40b9-b99b-234430f312e8",
@@ -1224,8 +1276,7 @@
         "operation": "getAll",
         "tableId": "perfis",
         "returnAll": true,
-        "filterType": "string",
-        "filterString": "select=telefone,nome"
+        "filterType": "none"
       },
       "executeOnce": true,
       "alwaysOutputData": true,
@@ -1234,7 +1285,10 @@
           "id": "JrIUL3wJDDjKBQPB",
           "name": "supabase pros"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "d7c417c0-837c-416a-9b9a-a796d7d5a8dc",
@@ -1246,7 +1300,109 @@
         592
       ],
       "parameters": {
-        "jsCode": "const canon = (t) => { let d = String(t || '').replace(/\\D/g, '').replace(/^0+/, ''); if (d.length === 10 || d.length === 11) d = '55' + d; if (d.length === 12 && d.startsWith('55') && /[6-9]/.test(d[4])) d = d.slice(0, 4) + '9' + d.slice(4); return d; };\nconst agora = new Date();\nconst ativos = new Set($('Assinaturas ativas').all().map(i => i.json).filter(r => (r.status === 'Ativo' && (!r.data_vencimento || new Date(r.data_vencimento) > agora)) || (r.status === 'Cancelado' && r.data_vencimento && new Date(r.data_vencimento) > agora)).map(r => canon(r.telefone)));\nconst nomes = {};\nfor (const p of $input.all()) if (p.json.telefone) nomes[canon(p.json.telefone)] = p.json.nome;\nconst hoje = DateTime.now().setZone('America/Sao_Paulo').startOf('day');\nconst brl = (n) => Number(n).toFixed(2).replace('.', ',').replace(/\\B(?=(\\d{3})+,)/g, '.');\nconst out = [];\nfor (const it of $('Contas a lembrar').all()) {\n  const c = it.json;\n  if (!c.id || !ativos.has(canon(c.telefone))) continue;\n  const dias = Math.round(DateTime.fromISO(String(c.vencimento).slice(0, 10), { zone: 'America/Sao_Paulo' }).startOf('day').diff(hoje, 'days').days);\n  const quando = dias === 0 ? 'hoje' : dias === 1 ? 'amanhã' : DateTime.fromISO(String(c.vencimento).slice(0, 10)).toFormat('dd/MM/yyyy');\n  const nome = String(nomes[canon(c.telefone)] || '').trim().split(/\\s+/)[0] || 'cliente';\n  out.push({ json: { telefone: c.telefone, conta_id: c.id, Menssage: `Olá, ${nome}! Lembrete do FinalZap: ${c.descricao} de R$ ${brl(c.valor)} ${dias < 0 ? \"venceu em\" : \"vence\"} ${quando}.`, vencimento: c.vencimento, tipo_lembrete: dias < 0 ? \"conta_vencida\" : \"vencimento_proximo\" } });\n}\nreturn out;"
+        "jsCode": "const canon = (t) => { let d = String(t || '').replace(/\\D/g, '').replace(/^0+/, ''); if (d.length === 10 || d.length === 11) d = '55' + d; if (d.length === 12 && d.startsWith('55') && /[6-9]/.test(d[4])) d = d.slice(0, 4) + '9' + d.slice(4); return d; };\nconst agora = new Date();\nconst ativos = new Set($('Assinaturas ativas').all().map(i => i.json).filter(r => (r.status === 'Ativo' && (!r.data_vencimento || new Date(r.data_vencimento) > agora)) || (r.status === 'Cancelado' && r.data_vencimento && new Date(r.data_vencimento) > agora)).map(r => canon(r.telefone)));\nconst nomes = {};\nfor (const p of $input.all()) if (p.json.telefone) nomes[canon(p.json.telefone)] = p.json.nome;\nconst hoje = DateTime.now().setZone('America/Sao_Paulo').startOf('day');\nconst brl = (n) => Number(n).toFixed(2).replace('.', ',').replace(/\\B(?=(\\d{3})+,)/g, '.');\nconst out = [];\nfor (const it of $('Contas a lembrar').all()) {\n  const c = it.json;\n  if (!c.id || !ativos.has(canon(c.telefone))) continue;\n  const tel = canon(c.telefone);\n  const dias = Math.round(DateTime.fromISO(String(c.vencimento).slice(0, 10), { zone: 'America/Sao_Paulo' }).startOf('day').diff(hoje, 'days').days);\n  const quando = dias === 0 ? 'hoje' : dias === 1 ? 'amanhã' : DateTime.fromISO(String(c.vencimento).slice(0, 10), { zone: 'America/Sao_Paulo' }).toFormat('dd/MM/yyyy');\n  const nome = String(nomes[tel] || '').trim().split(/\\s+/)[0] || 'cliente';\n  out.push({ json: { telefone: tel, conta_id: c.id, Menssage: `Olá, ${nome}! Lembrete do FinalZap: ${c.descricao} de R$ ${brl(c.valor)} ${dias < 0 ? \"venceu em\" : \"vence\"} ${quando}.`, vencimento: c.vencimento, tipo_lembrete: dias < 0 ? \"conta_vencida\" : \"vencimento_proximo\" } });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000l003",
+      "name": "Processar lembretes",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1120,
+        592
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000l004",
+      "name": "Fim lembretes",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        464
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000l005",
+      "name": "Verificar WhatsApp do lembrete",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1344,
+        624
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://meu-waha.xiekee.easypanel.host/api/contacts/check-exists",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "keypair",
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "phone",
+              "value": "={{ $('Processar lembretes').first().json.telefone }}"
+            },
+            {
+              "name": "session",
+              "value": "FinalZap"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "6zD5FMHPIMgyYzW4",
+          "name": "Waha api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000l006",
+      "name": "Número tem WhatsApp?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        624
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-tem-whatsapp",
+              "leftValue": "={{ $json.numberExists !== false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       }
     },
     {
@@ -1255,7 +1411,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1120,
+        1792,
         592
       ],
       "parameters": {
@@ -1265,8 +1421,11 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ session: 'FinalZap', chatId: $('Montar lembretes').item.json.telefone + '@c.us', text: $json.Menssage }) }}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ session: 'FinalZap', chatId: ($json.numberExists && $json.chatId) ? $json.chatId : ($('Processar lembretes').first().json.telefone + '@c.us'), text: $('Processar lembretes').first().json.Menssage }) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "contentType": "json"
       },
       "credentials": {
         "httpHeaderAuth": {
@@ -1276,7 +1435,8 @@
       },
       "onError": "continueErrorOutput",
       "retryOnFail": true,
-      "maxTries": 2
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "80796f63-cbad-401a-99c4-8bb4e7e7c612",
@@ -1284,7 +1444,7 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        1344,
+        2016,
         592
       ],
       "parameters": {
@@ -1292,7 +1452,7 @@
         "operation": "update",
         "tableId": "contas_a_pagar",
         "filterType": "string",
-        "filterString": "={{ 'id=eq.' + $('Montar lembretes').item.json.conta_id }}",
+        "filterString": "={{ 'id=eq.' + $('Processar lembretes').first().json.conta_id }}",
         "fieldsUi": {
           "fieldValues": [
             {
@@ -1308,7 +1468,10 @@
           "id": "JrIUL3wJDDjKBQPB",
           "name": "supabase pros"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "b8f3ce17-afe5-44d2-a8b6-dbc71547b8ce",
@@ -1316,7 +1479,7 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        1568,
+        2240,
         592
       ],
       "parameters": {
@@ -1327,15 +1490,15 @@
           "fieldValues": [
             {
               "fieldId": "telefone",
-              "fieldValue": "={{ $('Montar lembretes').item.json.telefone }}"
+              "fieldValue": "={{ $('Processar lembretes').first().json.telefone }}"
             },
             {
               "fieldId": "conta_id",
-              "fieldValue": "={{ $('Montar lembretes').item.json.conta_id }}"
+              "fieldValue": "={{ $('Processar lembretes').first().json.conta_id }}"
             },
             {
               "fieldId": "tipo_lembrete",
-              "fieldValue": "={{ $('Montar lembretes').item.json.tipo_lembrete }}"
+              "fieldValue": "={{ $('Processar lembretes').first().json.tipo_lembrete }}"
             },
             {
               "fieldId": "status",
@@ -1350,6 +1513,37 @@
           "id": "JrIUL3wJDDjKBQPB",
           "name": "supabase pros"
         }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000l007",
+      "name": "Calcular pausa anti-ban",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        592
+      ],
+      "parameters": {
+        "jsCode": "const i = $runIndex;\nconst rnd = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;\nconst longa = (i + 1) % 5 === 0;\nreturn [{ json: { ...$input.first().json, intervaloSegundos: longa ? rnd(120, 300) : rnd(30, 150), tipoPausa: longa ? 'pausa_longa' : 'pausa_normal' } }];"
+      }
+    },
+    {
+      "id": "f1c0de00-0000-4000-8000-00000000l008",
+      "name": "Aguardar cadência",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2688,
+        592
+      ],
+      "webhookId": "f1c0de00-0000-4000-8000-00000000w001",
+      "parameters": {
+        "amount": "={{ $json.intervaloSegundos }}",
+        "unit": "seconds"
       }
     },
     {
@@ -1358,7 +1552,7 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        1568,
+        2016,
         784
       ],
       "parameters": {
@@ -1369,19 +1563,23 @@
           "fieldValues": [
             {
               "fieldId": "telefone",
-              "fieldValue": "={{ $('Montar lembretes').item.json.telefone }}"
+              "fieldValue": "={{ $('Processar lembretes').first().json.telefone }}"
             },
             {
               "fieldId": "conta_id",
-              "fieldValue": "={{ $('Montar lembretes').item.json.conta_id }}"
+              "fieldValue": "={{ $('Processar lembretes').first().json.conta_id }}"
             },
             {
               "fieldId": "tipo_lembrete",
-              "fieldValue": "={{ $('Montar lembretes').item.json.tipo_lembrete }}"
+              "fieldValue": "={{ $('Processar lembretes').first().json.tipo_lembrete }}"
             },
             {
               "fieldId": "status",
               "fieldValue": "falhou"
+            },
+            {
+              "fieldId": "erro",
+              "fieldValue": "={{ $json.error?.message || ($json.numberExists === false ? 'Número sem WhatsApp' : 'Falha ao enviar via WAHA') }}"
             }
           ]
         }
@@ -1392,7 +1590,10 @@
           "id": "JrIUL3wJDDjKBQPB",
           "name": "supabase pros"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     },
     {
       "id": "f1c0de00-0000-4000-8000-00000000e001",
@@ -1410,8 +1611,11 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ session: 'FinalZap', chatId: $('Normalizar mensagem').first().json.chat_id, text: 'Tive uma instabilidade agora e não consegui concluir. Tente de novo em alguns minutos. 🙏' }) }}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ session: $('Normalizar mensagem').first().json.session || 'FinalZap', chatId: $('Normalizar mensagem').first().json.chat_id, text: 'Tive uma instabilidade agora e não consegui concluir. Tente de novo em alguns minutos. 🙏' }) }}",
+        "options": {
+          "timeout": 15000
+        },
+        "contentType": "json"
       },
       "credentials": {
         "httpHeaderAuth": {
@@ -1420,7 +1624,8 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 2
+      "maxTries": 3,
+      "waitBetweenTries": 3000
     }
   ],
   "connections": {
@@ -1865,7 +2070,7 @@
       "main": [
         [
           {
-            "node": "Enviar lembrete no WhatsApp",
+            "node": "Processar lembretes",
             "type": "main",
             "index": 0
           }
@@ -1895,6 +2100,97 @@
         [
           {
             "node": "Registrar log do lembrete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar lembretes": {
+      "main": [
+        [
+          {
+            "node": "Fim lembretes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Verificar WhatsApp do lembrete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar WhatsApp do lembrete": {
+      "main": [
+        [
+          {
+            "node": "Número tem WhatsApp?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Número tem WhatsApp?": {
+      "main": [
+        [
+          {
+            "node": "Enviar lembrete no WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar falha do lembrete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar log do lembrete": {
+      "main": [
+        [
+          {
+            "node": "Calcular pausa anti-ban",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular pausa anti-ban": {
+      "main": [
+        [
+          {
+            "node": "Aguardar cadência",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aguardar cadência": {
+      "main": [
+        [
+          {
+            "node": "Processar lembretes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar falha do lembrete": {
+      "main": [
+        [
+          {
+            "node": "Processar lembretes",
             "type": "main",
             "index": 0
           }
