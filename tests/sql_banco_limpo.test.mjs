@@ -30,6 +30,9 @@ const cadeia = [
   '20261125000002_hardening_producao.sql',
   '20261125000003_waha_webhook_url_banco.sql',
   '20261128000001_realtime_usuario.sql',
+  '20261128000002_perfis_cadastro_inicial.sql',
+  '20261128000003_processar_recorrentes.sql',
+  '20261128000004_contas_fixas_dia_1.sql',
 ];
 
 let PGlite;
@@ -300,14 +303,16 @@ describe('Banco limpo: schema mestre + RPCs + RLS', { skip: !PGlite && 'pglite n
   it('resumo_admin_mensal: só admin enxerga; soma entradas BRL, custos fixos e uso do mês', async () => {
     const ADM = '77777777-7777-7777-7777-777777777777';
     const USR = '88888888-8888-8888-8888-888888888888';
+    // O banco grava datas no fuso de Brasília; current_date (UTC) quebra o teste entre 21h e 0h.
+    const HOJE_SP = "(timezone('America/Sao_Paulo', now()))::date";
     await db.exec(`
       insert into auth.users(id,email) values ('${ADM}','adm@x.com'), ('${USR}','usr@x.com');
       insert into public.perfis(auth_id, telefone, email, role) values
         ('${ADM}','5511955550001','adm@x.com','admin'), ('${USR}','5511955550002','usr@x.com','user');
       insert into public.entradas(transacao, valor, moeda, taxa) values ('HP-A', 100, 'BRL', 7), ('HP-B', 50, 'USD', 3);
       insert into public.custos_fixos(telefone, descricao, valor, categoria, vencimento) values
-        ('5511955550001','VPS', 30, 'servidor', current_date),
-        ('5511955550001','Cancelado', 99, 'outro', current_date);
+        ('5511955550001','VPS', 30, 'servidor', ${HOJE_SP}),
+        ('5511955550001','Cancelado', 99, 'outro', ${HOJE_SP});
       update public.custos_fixos set status='cancelado' where descricao='Cancelado';
       insert into public.uso_servico(telefone, servico, custo_usd, custo_brl) values ('5511955550001','openai', 2, 11), ('5511955550001','whatsapp', 0, 4);`);
 
@@ -326,11 +331,11 @@ describe('Banco limpo: schema mestre + RPCs + RLS', { skip: !PGlite && 'pglite n
     assert.ok(Math.abs(Number(atual.custo_servicos_usd) - 2) < 0.01); // inclui uso de outros testes
     assert.ok(Math.abs(Number(atual.custo_servicos_brl) - 4) < 0.01); // linha com USD não conta em BRL
     // período: início e fim inclusivos; fora do intervalo não conta
-    const p = (await q(`select * from public.resumo_admin_periodo(current_date, current_date)`))[0];
+    const p = (await q(`select * from public.resumo_admin_periodo(${HOJE_SP}, ${HOJE_SP})`))[0];
     assert.equal(Number(p.entradas), 100);
     assert.equal(Number(p.taxas_hotmart), 7);
     assert.equal(Number(p.custos_fixos), 30);
-    const vazio = (await q(`select * from public.resumo_admin_periodo(current_date - 40, current_date - 30)`))[0];
+    const vazio = (await q(`select * from public.resumo_admin_periodo(${HOJE_SP} - 40, ${HOJE_SP} - 30)`))[0];
     assert.equal(Number(vazio.entradas) + Number(vazio.custos_fixos), 0);
     await db.exec('reset role; set role anon');
     await assert.rejects(() => q(`select * from public.resumo_admin_mensal(6)`), /permission denied/);
@@ -543,5 +548,78 @@ describe('Banco limpo: schema mestre + RPCs + RLS', { skip: !PGlite && 'pglite n
     for (const r of reps) {
       assert.equal(r.relreplident, 'f', `tabela ${r.relname} sem REPLICA IDENTITY FULL`);
     }
+  });
+
+  it('cadastro inicial: nasce pendente, só aceita estados válidos, cliente não altera e quem já tem dados vira concluido', async () => {
+    await db.exec('reset role');
+    const novo = '5521990001111';
+    const antigo = '5521990002222';
+    await q(`insert into public.perfis(telefone, nome) values ('${novo}', 'Novo'), ('${antigo}', 'Antigo')`);
+    await q(`insert into public.lancamentos_recorrentes(telefone, tipo, valor, categoria, descricao, proxima_execucao)
+             values ('552190002222', 'receita', 1500, 'Salário', 'Salário', current_date)`);
+    await db.exec(fs.readFileSync(path.join(dir, '20261128000002_perfis_cadastro_inicial.sql'), 'utf8'));
+    const estado = async (t) => (await q(`select cadastro_inicial e from public.perfis where telefone='${t}'`))[0].e;
+    assert.equal(await estado(novo), 'pendente');
+    assert.equal(await estado(antigo), 'concluido');
+    await assert.rejects(q(`update public.perfis set cadastro_inicial='qualquer' where telefone='${novo}'`));
+    await q(`update public.perfis set cadastro_inicial='pulado' where telefone='${novo}'`);
+    assert.equal(await estado(novo), 'pulado');
+    await db.exec('set role authenticated');
+    await assert.rejects(q(`update public.perfis set cadastro_inicial='concluido' where telefone='${novo}'`));
+    await db.exec('reset role');
+  });
+
+  it('recorrentes: dia do mês vira data no mês atual, lança no dia sem duplicar e não gera atraso antigo', async () => {
+    await db.exec('reset role');
+    const tel = '5531990003333';
+    const um = async (sql) => (await q(sql))[0];
+    assert.equal((await um(`select public.data_no_mes(2028, 2, 30)::text d`)).d, '2028-02-29');
+    assert.equal((await um(`select public.proxima_data_recorrente('2027-01-31', 31, 'mensal')::text d`)).d, '2027-02-28');
+    assert.equal((await um(`select public.proxima_data_recorrente('2027-02-28', 31, 'mensal')::text d`)).d, '2027-03-31');
+
+    const hoje = (await um(`select (timezone('America/Sao_Paulo', now()))::date::text d`)).d;
+    const primeiroDoMes = `${hoje.slice(0, 8)}01`;
+    await q(`insert into public.lancamentos_recorrentes(telefone, tipo, valor, categoria, descricao, dia_mes)
+             values ('${tel}', 'receita', 2500, 'Salário', 'Salário', 1)`);
+    const ganho = await um(`select proxima_execucao::text p, dia_mes from public.lancamentos_recorrentes where telefone='${tel}' and tipo='receita'`);
+    assert.equal(ganho.dia_mes, 1);
+    assert.ok(ganho.p > hoje, 'a data avança para o próximo mês depois de lançar');
+    const rec = await q(`select data::text d, fonte from public.movimentacoes where telefone='${tel}'`);
+    assert.deepEqual(rec, [{ d: primeiroDoMes, fonte: 'recorrente' }]);
+
+    await q(`insert into public.lancamentos_recorrentes(telefone, tipo, valor, categoria, descricao, dia_mes, proxima_execucao)
+             values ('${tel}', 'despesa', 651, 'Moradia', 'Aluguel', 31, '2099-01-31')`);
+    const idConta = (await um(`select id from public.lancamentos_recorrentes where descricao='Aluguel' and telefone='${tel}'`)).id;
+    const processar = async (d) => (await um(`select public.processar_recorrente('${idConta}'::uuid, '${d}'::date) n`)).n;
+    // Conta fixa mensal nasce no dia 1 do mês do vencimento.
+    assert.equal(await processar('2098-12-31'), 0);
+    assert.equal(await processar('2099-01-01'), 1);
+    assert.equal(await processar('2099-01-31'), 0);
+    const contas = await q(`select vencimento::text v, status from public.contas_a_pagar where telefone='${tel}'`);
+    assert.deepEqual(contas, [{ v: '2099-01-31', status: 'pendente' }]);
+    assert.equal((await um(`select proxima_execucao::text p from public.lancamentos_recorrentes where descricao='Aluguel' and telefone='${tel}'`)).p, '2099-02-28');
+
+    await q(`insert into public.lancamentos_recorrentes(telefone, tipo, valor, categoria, descricao, proxima_execucao)
+             values ('${tel}', 'receita', 230, 'Outros', 'Antigo', '2023-11-07')`);
+    const antigos = await um(`select count(*)::int c from public.movimentacoes where telefone='${tel}' and descricao='Antigo'`);
+    assert.ok(antigos.c <= 1, `gerou ${antigos.c} lançamentos atrasados`);
+    const prox = await um(`select proxima_execucao::text p from public.lancamentos_recorrentes where descricao='Antigo'`);
+    assert.ok(prox.p > hoje);
+
+    // Conta semanal continua no próprio dia; o lote diário usa a mesma regra do dia 1.
+    await q(`insert into public.lancamentos_recorrentes(telefone, tipo, valor, categoria, descricao, frequencia, proxima_execucao)
+             values ('${tel}', 'despesa', 50, 'Outros', 'Diarista', 'semanal', '2099-03-10')`);
+    const idSemanal = (await um(`select id from public.lancamentos_recorrentes where descricao='Diarista'`)).id;
+    assert.equal((await um(`select public.processar_recorrente('${idSemanal}'::uuid, '2099-03-09') n`)).n, 0);
+    assert.equal((await um(`select public.processar_recorrente('${idSemanal}'::uuid, '2099-03-10') n`)).n, 1);
+    await q(`insert into public.lancamentos_recorrentes(telefone, tipo, valor, categoria, descricao, proxima_execucao)
+             values ('${tel}', 'despesa', 120, 'Contas', 'Internet', '2099-05-20')`);
+    await q(`select public.processar_recorrentes('2099-05-01')`);
+    const internet = await q(`select vencimento::text v from public.contas_a_pagar where descricao='Internet'`);
+    assert.deepEqual(internet, [{ v: '2099-05-20' }]);
+
+    await db.exec('set role authenticated');
+    await assert.rejects(q(`select public.processar_recorrentes()`));
+    await db.exec('reset role');
   });
 });
