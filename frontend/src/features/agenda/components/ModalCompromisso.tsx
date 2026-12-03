@@ -7,6 +7,7 @@ import {
   extrairErroConflito,
   formatarDataHoraSP,
   montarIntervaloSP,
+  temTermino,
 } from '../regras.ts';
 import type { Compromisso, NovoCompromissoInput } from '../tipos.ts';
 
@@ -29,10 +30,13 @@ export function ModalCompromisso({
   aoSalvar,
 }: ModalCompromissoProps) {
   const inicioAtual = compromissoEmEdicao ? formatarDataHoraSP(compromissoEmEdicao.inicio) : null;
+  const fimAtual =
+    compromissoEmEdicao && temTermino(compromissoEmEdicao) ? formatarDataHoraSP(compromissoEmEdicao.fim) : null;
 
   const [titulo, setTitulo] = useState(compromissoEmEdicao?.titulo ?? '');
   const [data, setData] = useState(inicioAtual?.dataISO ?? hojeISO());
   const [horaInicio, setHoraInicio] = useState(inicioAtual?.hora ?? '09:00');
+  const [horaFim, setHoraFim] = useState(fimAtual?.hora ?? '');
   const [local, setLocal] = useState(compromissoEmEdicao?.local ?? '');
   const [descricao, setDescricao] = useState(compromissoEmEdicao?.descricao ?? '');
   const [conflitos, setConflitos] = useState<Compromisso[]>([]);
@@ -50,7 +54,7 @@ export function ModalCompromisso({
 
     let intervalo: { inicio: string; fim: string };
     try {
-      intervalo = montarIntervaloSP(data, horaInicio);
+      intervalo = montarIntervaloSP(data, horaInicio, horaFim);
     } catch (err) {
       setErro(err instanceof Error ? err.message : 'Horário inválido.');
       return;
@@ -70,7 +74,7 @@ export function ModalCompromisso({
     setSalvando(true);
     try {
       await aoSalvar(
-        { titulo, data, horaInicio, local, descricao, permitirConflito },
+        { titulo, data, horaInicio, horaFim, local, descricao, permitirConflito },
         compromissoEmEdicao?.id,
       );
       onClose();
@@ -117,7 +121,7 @@ export function ModalCompromisso({
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label htmlFor="agenda-data" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
               Data
@@ -152,7 +156,26 @@ export function ModalCompromisso({
               className={campoClasse}
             />
           </div>
+          <div>
+            <label htmlFor="agenda-fim" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Término (opcional)
+            </label>
+            <input
+              id="agenda-fim"
+              type="time"
+              value={horaFim}
+              onChange={(e) => {
+                setHoraFim(e.target.value);
+                setConflitos([]);
+                setConflitoServidor(null);
+              }}
+              className={campoClasse}
+            />
+          </div>
         </div>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Sem término, o compromisso ocupa só o horário de início e você pode marcar outro logo depois.
+        </p>
 
         <div>
           <label htmlFor="agenda-local" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -196,7 +219,8 @@ export function ModalCompromisso({
                   const ini = formatarDataHoraSP(c.inicio);
                   return (
                     <li key={c.id}>
-                      {c.titulo} ({ini.data} {ini.hora})
+                      {c.titulo} ({ini.data} {ini.hora}
+                      {temTermino(c) && `–${formatarDataHoraSP(c.fim).hora}`})
                     </li>
                   );
                 })}

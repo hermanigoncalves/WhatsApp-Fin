@@ -4,7 +4,7 @@ import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '../../.
 import { hojeISO, somarDias } from '../../../lib/datas';
 import { useStore } from '../../../store/useStore';
 import { aplicarCompromissoLocal, useSincronizacaoDominios } from '../../../lib/sincronizacaoUsuario';
-import { formatarDataHoraSP } from '../regras.ts';
+import { formatarDataHoraSP, temTermino } from '../regras.ts';
 import {
   atualizarStatusCompromisso,
   criarCompromisso,
@@ -177,6 +177,7 @@ export function PaginaAgenda() {
                     </div>
                     <p className="text-sm text-slate-600 dark:text-slate-300">
                       {ini.data} • {ini.hora}
+                      {temTermino(item) && ` às ${formatarDataHoraSP(item.fim).hora}`}
                     </p>
                     {item.local && (
                       <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">

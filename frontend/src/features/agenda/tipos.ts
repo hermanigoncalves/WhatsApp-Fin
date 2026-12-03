@@ -21,6 +21,7 @@ export interface NovoCompromissoInput {
   titulo: string;
   data: string;
   horaInicio: string;
+  horaFim?: string;
   local?: string;
   descricao?: string;
   permitirConflito?: boolean;

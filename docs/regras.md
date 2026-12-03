@@ -20,9 +20,9 @@ O atendimento de compromissos usa a mesma trava de assinatura ativa do fluxo fin
 
 O `Assistente FINALZAP` mantém `registrar_movimentacao` e `gerenciar_agenda` no mesmo número para atender mensagens mistas; criar ou alterar compromissos nunca insere registros em `movimentacoes` nem em `contas_a_pagar`.
 
-### R-004 Horários sempre em America/Sao_Paulo e compromisso sem horário de término
+### R-004 Horários sempre em America/Sao_Paulo e término opcional, nunca deduzido
 
-Horários são tratados em `America/Sao_Paulo` (`-03:00`) sem virada de data por UTC após 21h. Compromisso não tem término: ninguém pergunta, mostra ou presume duração, e o `fim` gravado é sempre `inicio + 1 minuto` (o banco exige `fim > inicio`). Data sem hora exige pergunta antes de gravar.
+Horários são tratados em `America/Sao_Paulo` (`-03:00`) sem virada de data por UTC após 21h. O término só é gravado quando o usuário informa o horário de término ou a duração; ninguém pergunta nem deduz. Sem término, o `fim` gravado é `inicio + 1 minuto` (o banco exige `fim > inicio`) e só o início é mostrado. Data sem hora exige pergunta antes de gravar.
 
 ### R-005 Conflito de horário bloqueia por padrão e exige confirmação explícita
 

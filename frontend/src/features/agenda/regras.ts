@@ -1,7 +1,6 @@
 import type { Compromisso } from './tipos.ts';
 
-// Compromisso não tem término: o banco exige fim > inicio, então o fim interno é inicio + 1 minuto
-// e só conflita quem começa no mesmo minuto.
+// Término é opcional e nunca deduzido: sem término, o fim interno é inicio + 1 minuto (o banco exige fim > inicio).
 const FIM_INTERNO_MS = 60 * 1000;
 
 const OFFSET_SP_MS = 3 * 60 * 60 * 1000;
@@ -18,13 +17,28 @@ function dataRealValida(dataISO: string): boolean {
 export function montarIntervaloSP(
   dataISO: string,
   horaInicio: string,
+  horaFim?: string | null,
 ): { inicio: string; fim: string } {
   if (!dataRealValida(dataISO)) throw new Error('Data inválida. Use o formato AAAA-MM-DD.');
   if (!RE_HORA.test(horaInicio)) throw new Error('Horário inicial inválido. Use HH:MM.');
 
   const inicio = `${dataISO}T${horaInicio}:00-03:00`;
-  const fimSP = new Date(Date.parse(inicio) + FIM_INTERNO_MS - OFFSET_SP_MS);
-  return { inicio, fim: `${fimSP.toISOString().slice(0, 19)}-03:00` };
+  const horaFimLimpa = horaFim?.trim();
+  if (!horaFimLimpa) {
+    const fimSP = new Date(Date.parse(inicio) + FIM_INTERNO_MS - OFFSET_SP_MS);
+    return { inicio, fim: `${fimSP.toISOString().slice(0, 19)}-03:00` };
+  }
+
+  if (!RE_HORA.test(horaFimLimpa)) throw new Error('Horário final inválido. Use HH:MM.');
+  const fim = `${dataISO}T${horaFimLimpa}:00-03:00`;
+  if (Date.parse(fim) <= Date.parse(inicio)) {
+    throw new Error('O horário de término precisa ser posterior ao início.');
+  }
+  return { inicio, fim };
+}
+
+export function temTermino(c: { inicio: string; fim: string }): boolean {
+  return Date.parse(c.fim) - Date.parse(c.inicio) > FIM_INTERNO_MS;
 }
 
 export function detectarConflitos(

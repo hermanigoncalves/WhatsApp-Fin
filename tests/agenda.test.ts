@@ -8,6 +8,7 @@ import {
   extrairErroConflito,
   formatarDataHoraSP,
   montarIntervaloSP,
+  temTermino,
 } from '../frontend/src/features/agenda/regras.ts';
 import type { Compromisso } from '../frontend/src/features/agenda/tipos.ts';
 
@@ -111,7 +112,14 @@ describe('Regras puras e fluxos n8n da Agenda', () => {
     assert.match(assistente.parameters.options.systemMessage, /gerenciar_agenda/);
   });
 
-  it('[R-004] montarIntervaloSP usa America/Sao_Paulo e grava fim interno de inicio + 1 minuto', () => {
+  it('[R-004] montarIntervaloSP usa America/Sao_Paulo, respeita término informado e sem término grava inicio + 1 minuto', () => {
+    const comTermino = montarIntervaloSP('2026-12-10', '15:00', '16:30');
+    assert.deepEqual(comTermino, { inicio: '2026-12-10T15:00:00-03:00', fim: '2026-12-10T16:30:00-03:00' });
+    assert.equal(temTermino(comTermino), true);
+    assert.equal(temTermino(montarIntervaloSP('2026-12-10', '15:00', '')), false);
+    assert.throws(() => montarIntervaloSP('2026-12-10', '15:00', '14:00'));
+    assert.throws(() => montarIntervaloSP('2026-12-10', '15:00', '15:00'));
+
     const noite = montarIntervaloSP('2026-12-10', '22:30');
     assert.deepEqual(noite, {
       inicio: '2026-12-10T22:30:00-03:00',
@@ -315,12 +323,15 @@ describe('Banco de dados e RLS de compromissos (PGlite)', { skip: !PGliteCtor &&
     `);
   });
 
-  it('[R-004] migração encurta compromissos agendados antigos para inicio + 1 minuto e reativa o gatilho de conflito', async () => {
+  it('[R-004] migração encurta só os agendados com 60 min deduzidos, mantém término informado e reativa o gatilho de conflito', async () => {
     await db.exec('reset role');
     await db.exec(`insert into public.compromissos(telefone, titulo, inicio, fim) values ('${T_B}', 'Antigo', '2026-12-20T09:00:00-03:00', '2026-12-20T10:00:00-03:00')`);
+    await db.exec(`insert into public.compromissos(telefone, titulo, inicio, fim) values ('${T_B}', 'Com término', '2026-12-21T15:00:00-03:00', '2026-12-21T16:30:00-03:00')`);
     await db.exec(fs.readFileSync(path.join(migDir, '20261203000001_compromissos_sem_termino.sql'), 'utf8'));
-    const [antigo] = await q<{ min: number }>(`select extract(epoch from fim - inicio)::int / 60 as min from public.compromissos where titulo='Antigo'`);
-    assert.equal(antigo?.min, 1);
+    const duracao = async (titulo: string) =>
+      (await q<{ min: number }>(`select extract(epoch from fim - inicio)::int / 60 as min from public.compromissos where titulo='${titulo}'`))[0]?.min;
+    assert.equal(await duracao('Antigo'), 1);
+    assert.equal(await duracao('Com término'), 90);
     await db.exec(`insert into public.compromissos(telefone, titulo, inicio, fim) values ('${T_B}', 'Logo após', '2026-12-20T09:30:00-03:00', '2026-12-20T09:31:00-03:00')`);
     await assert.rejects(
       () => db.exec(`insert into public.compromissos(telefone, titulo, inicio, fim) values ('${T_B}', 'Mesmo início', '2026-12-20T09:00:00-03:00', '2026-12-20T09:01:00-03:00')`),
