@@ -163,7 +163,6 @@ export function PaginaAgenda() {
           ) : (
             filtrados.map((item) => {
               const ini = formatarDataHoraSP(item.inicio);
-              const fm = formatarDataHoraSP(item.fim);
               const ocupado = ocupadoId === item.id;
               return (
                 <div
@@ -177,7 +176,7 @@ export function PaginaAgenda() {
                       <Badge variant="outline">{item.fonte === 'whatsapp' ? 'WhatsApp' : 'Painel'}</Badge>
                     </div>
                     <p className="text-sm text-slate-600 dark:text-slate-300">
-                      {ini.data} • {ini.hora} às {fm.hora}
+                      {ini.data} • {ini.hora}
                     </p>
                     {item.local && (
                       <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">

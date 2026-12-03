@@ -24,7 +24,7 @@ export async function criarCompromisso(input: NovoCompromissoInput): Promise<Com
   const telefone = await resolverTelefoneUsuario();
   if (!telefone) throw new Error('Perfil sem telefone vinculado.');
 
-  const { inicio, fim } = montarIntervaloSP(input.data, input.horaInicio, input.horaFim);
+  const { inicio, fim } = montarIntervaloSP(input.data, input.horaInicio);
   const { data, error } = await supabase
     .from('compromissos')
     .insert({
@@ -49,7 +49,7 @@ export async function remarcarCompromisso(id: string, input: RemarcarCompromisso
   const titulo = input.titulo.trim();
   if (!titulo) throw new Error('Informe o título do compromisso.');
 
-  const { inicio, fim } = montarIntervaloSP(input.data, input.horaInicio, input.horaFim);
+  const { inicio, fim } = montarIntervaloSP(input.data, input.horaInicio);
   const { data, error } = await supabase
     .from('compromissos')
     .update({

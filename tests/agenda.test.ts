@@ -50,6 +50,7 @@ const cadeia = [
   '20261125000002_hardening_producao.sql',
   '20261125000003_waha_webhook_url_banco.sql',
   '20261128000001_realtime_usuario.sql',
+  '20261203000001_compromissos_sem_termino.sql',
 ];
 
 function alcancaveis(connections: Record<string, { main?: Array<Array<{ node: string }>> }>, origem: string): Set<string> {
@@ -110,18 +111,22 @@ describe('Regras puras e fluxos n8n da Agenda', () => {
     assert.match(assistente.parameters.options.systemMessage, /gerenciar_agenda/);
   });
 
-  it('[R-004] montarIntervaloSP usa America/Sao_Paulo, assume 60min padrão e valida fim > inicio', () => {
+  it('[R-004] montarIntervaloSP usa America/Sao_Paulo e grava fim interno de inicio + 1 minuto', () => {
     const noite = montarIntervaloSP('2026-12-10', '22:30');
     assert.deepEqual(noite, {
       inicio: '2026-12-10T22:30:00-03:00',
-      fim: '2026-12-10T23:30:00-03:00',
+      fim: '2026-12-10T22:31:00-03:00',
     });
 
-    const virada = montarIntervaloSP('2026-12-10', '23:30');
+    const virada = montarIntervaloSP('2026-12-10', '23:59');
     assert.deepEqual(virada, {
-      inicio: '2026-12-10T23:30:00-03:00',
-      fim: '2026-12-11T00:30:00-03:00',
+      inicio: '2026-12-10T23:59:00-03:00',
+      fim: '2026-12-11T00:00:00-03:00',
     });
+
+    const logoApos = montarIntervaloSP('2026-12-10', '22:31');
+    assert.equal(detectarConflitos({ ...logoApos }, [{ ...noite, id: 'x', status: 'agendado' } as Compromisso]).length, 0);
+    assert.equal(detectarConflitos({ ...noite }, [{ ...noite, id: 'x', status: 'agendado' } as Compromisso]).length, 1);
 
     assert.deepEqual(formatarDataHoraSP('2026-12-10T22:30:00-03:00'), {
       data: '10/12/2026',
@@ -129,8 +134,8 @@ describe('Regras puras e fluxos n8n da Agenda', () => {
       dataISO: '2026-12-10',
     });
 
-    assert.throws(() => montarIntervaloSP('2026-12-10', '15:00', '14:00'));
-    assert.throws(() => montarIntervaloSP('2026-12-10', '15:00', '15:00'));
+    assert.throws(() => montarIntervaloSP('2026-12-10', '25:00'));
+    assert.throws(() => montarIntervaloSP('2026-02-30', '15:00'));
   });
 
   it('[R-005] detectarConflitos bloqueia sobreposição e ignora adjacentes, cancelados e o próprio id', () => {
@@ -308,6 +313,19 @@ describe('Banco de dados e RLS de compromissos (PGlite)', { skip: !PGliteCtor &&
         ('${T_B}', 'Painel 1', '2026-12-13T09:00:00-03:00', '2026-12-13T10:00:00-03:00', 'painel', null),
         ('${T_B}', 'Painel 2', '2026-12-13T10:00:00-03:00', '2026-12-13T11:00:00-03:00', 'painel', null);
     `);
+  });
+
+  it('[R-004] migração encurta compromissos agendados antigos para inicio + 1 minuto e reativa o gatilho de conflito', async () => {
+    await db.exec('reset role');
+    await db.exec(`insert into public.compromissos(telefone, titulo, inicio, fim) values ('${T_B}', 'Antigo', '2026-12-20T09:00:00-03:00', '2026-12-20T10:00:00-03:00')`);
+    await db.exec(fs.readFileSync(path.join(migDir, '20261203000001_compromissos_sem_termino.sql'), 'utf8'));
+    const [antigo] = await q<{ min: number }>(`select extract(epoch from fim - inicio)::int / 60 as min from public.compromissos where titulo='Antigo'`);
+    assert.equal(antigo?.min, 1);
+    await db.exec(`insert into public.compromissos(telefone, titulo, inicio, fim) values ('${T_B}', 'Logo após', '2026-12-20T09:30:00-03:00', '2026-12-20T09:31:00-03:00')`);
+    await assert.rejects(
+      () => db.exec(`insert into public.compromissos(telefone, titulo, inicio, fim) values ('${T_B}', 'Mesmo início', '2026-12-20T09:00:00-03:00', '2026-12-20T09:01:00-03:00')`),
+      /CONFLITO_HORARIO/,
+    );
   });
 
   it('[DSEC-04] assinatura Inativo bloqueia leitura e escrita em compromissos via RLS', async () => {

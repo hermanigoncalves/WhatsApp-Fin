@@ -154,7 +154,7 @@ function createMockSupabaseState({
         local: 'Clínica Paulista',
         descricao: 'Levar exames',
         inicio: `${TODAY_ISO}T10:00:00-03:00`,
-        fim: `${TODAY_ISO}T11:00:00-03:00`,
+        fim: `${TODAY_ISO}T10:01:00-03:00`,
         status: 'agendado',
         permitir_conflito: false,
         fonte: 'whatsapp',
@@ -761,11 +761,11 @@ async function runFrontendSuite() {
         await userPage.getByRole('heading', { name: 'Agenda', exact: true }).waitFor();
         await userPage.getByText('[RE] Consulta Médica').waitFor();
 
-        // Create overlapping appointment at 10:30 (conflicts with 10:00-11:00 [RE] Consulta Médica)
+        // Same start as [RE] Consulta Médica (10:00): only same-start conflicts, appointments have no end time
         await userPage.getByRole('button', { name: 'Novo Compromisso' }).click();
         await userPage.locator('#agenda-titulo').fill('[RE] Reunião Sobreposta');
         await userPage.locator('#agenda-data').fill(TODAY_ISO);
-        await userPage.locator('#agenda-inicio').fill('10:30');
+        await userPage.locator('#agenda-inicio').fill('10:00');
         await userPage.getByRole('button', { name: 'Agendar', exact: true }).click();
 
         // Assert R-005 conflict detection blocks direct save and displays 'Conflito de horário detectado'
