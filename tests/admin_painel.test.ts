@@ -33,3 +33,14 @@ test('tela mostra o aviso do WAHA', () => {
 test('falha ao ler a configuração não vira erro de WAHA', () => {
   assert.match(waha(), /Erro interno ao ler a configuração/);
 });
+test('credenciais do webhook só são lidas no ramo do start (polling não as lê)', () => {
+  const f = waha();
+  const ini = f.indexOf("acao === 'start'");
+  assert.ok(ini > 0);
+  assert.ok(f.indexOf("'WAHA_WEBHOOK_URL'") > ini);
+  assert.ok(f.indexOf("'WAHA_WEBHOOK_SECRET'") > ini);
+  assert.match(f, /Promise\.all/);
+});
+test('o aviso do WAHA é preservado entre consultas sem ação', () => {
+  assert.match(fonte(), /prev\?\.aviso/);
+});

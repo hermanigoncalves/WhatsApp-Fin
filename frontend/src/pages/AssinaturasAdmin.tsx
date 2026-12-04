@@ -162,7 +162,8 @@ export default function Administrador() {
     setWahaCarregando(true);
     setWahaErro(null);
     try {
-      setWaha(await chamarApi('/api/admin/waha', acao ? { method: 'POST', body: JSON.stringify({ acao, ...extra }) } : {}));
+      const r = await chamarApi('/api/admin/waha', acao ? { method: 'POST', body: JSON.stringify({ acao, ...extra }) } : {});
+      setWaha(acao ? r : (prev) => ({ ...r, aviso: r.aviso ?? prev?.aviso }));
     } catch (e) {
       setWaha(null);
       setWahaErro(e instanceof Error && e.message !== 'Falha na consulta.' ? e.message : 'Não foi possível consultar o WAHA.');

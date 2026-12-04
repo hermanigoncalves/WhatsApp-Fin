@@ -17,13 +17,13 @@ export default async function handler(req: any, res: any) {
 
     const prazo = AbortSignal.timeout(25_000);
 
-    let baseBruta, chave, sessaoBruta, urlBancoBruta, segredoWebhook;
+    let baseBruta, chave, sessaoBruta;
     try {
-      baseBruta = await lerCredencial(supabase, 'WAHA_URL');
-      chave = await lerCredencial(supabase, 'WAHA_API_KEY');
-      sessaoBruta = await lerCredencial(supabase, 'WAHA_SESSION');
-      urlBancoBruta = await lerCredencial(supabase, 'WAHA_WEBHOOK_URL');
-      segredoWebhook = (await lerCredencial(supabase, 'WAHA_WEBHOOK_SECRET'))?.trim();
+      [baseBruta, chave, sessaoBruta] = await Promise.all([
+        lerCredencial(supabase, 'WAHA_URL'),
+        lerCredencial(supabase, 'WAHA_API_KEY'),
+        lerCredencial(supabase, 'WAHA_SESSION'),
+      ]);
     } catch (e) {
       if (e instanceof ErroCifra) throw e;
       console.error('[waha] falha ao ler credenciais:', e instanceof Error ? e.name : typeof e);
@@ -81,23 +81,34 @@ export default async function handler(req: any, res: any) {
         if (!r.ok && r.status !== 422) return res.status(502).json({ error: `WAHA respondeu ${r.status}.` });
       }
 
-      const urlBanco = urlBancoBruta?.trim();
-      if (acao === 'start' && urlBanco && /^https:\/\/[^\s]+$/.test(urlBanco)) {
-        if (!segredoWebhook) {
-          aviso = 'Webhook não reconfigurado. Defina WAHA_WEBHOOK_SECRET em credenciais_servico e clique em Conectar de novo.';
-        } else {
-          const atual = await waha(`/api/sessions/${sessaoPath}`);
-          if (atual.ok) {
-            const config = {
-              ...((await atual.json()).config ?? {}),
-              webhooks: [{ url: urlBanco, events: ['message'], customHeaders: [{ name: 'X-Api-Key', value: segredoWebhook }] }],
-            };
-            const r = await waha(`/api/sessions/${sessaoPath}`, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ name: sessao, config }),
-            });
-            if (!r.ok) aviso = `Sessão iniciada, mas o WAHA recusou o webhook (HTTP ${r.status}).`;
+      if (acao === 'start') {
+        let urlBanco, segredoWebhook;
+        try {
+          [urlBanco, segredoWebhook] = (
+            await Promise.all([lerCredencial(supabase, 'WAHA_WEBHOOK_URL'), lerCredencial(supabase, 'WAHA_WEBHOOK_SECRET')])
+          ).map((v) => v?.trim());
+        } catch (e) {
+          if (e instanceof ErroCifra) throw e;
+          console.error('[waha] falha ao ler credenciais:', e instanceof Error ? e.name : typeof e);
+          return res.status(500).json({ error: 'Erro interno ao ler a configuração.' });
+        }
+        if (urlBanco && /^https:\/\/[^\s]+$/.test(urlBanco)) {
+          if (!segredoWebhook) {
+            aviso = 'Webhook não reconfigurado. Defina WAHA_WEBHOOK_SECRET em credenciais_servico e clique em Conectar de novo.';
+          } else {
+            const atual = await waha(`/api/sessions/${sessaoPath}`);
+            if (atual.ok) {
+              const config = {
+                ...((await atual.json()).config ?? {}),
+                webhooks: [{ url: urlBanco, events: ['message'], customHeaders: [{ name: 'X-Api-Key', value: segredoWebhook }] }],
+              };
+              const r = await waha(`/api/sessions/${sessaoPath}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: sessao, config }),
+              });
+              if (!r.ok) aviso = `Sessão iniciada, mas o WAHA recusou o webhook (HTTP ${r.status}).`;
+            }
           }
         }
       }
