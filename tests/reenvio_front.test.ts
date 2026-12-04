@@ -18,6 +18,10 @@ test('200 com corpo malformado -> generica', () => {
 test('409 com erro -> motivo do servidor', () => {
   assert.deepEqual(traduzirRespostaReenvio(409, { erro: 'Assinatura cancelada' }), { ok: false, motivo: 'Assinatura cancelada' });
 });
+test('429 com erro -> motivo do servidor', () => {
+  const m = 'Convite reenviado há instantes. Aguarde 2 minutos.';
+  assert.deepEqual(traduzirRespostaReenvio(429, { erro: m }), { ok: false, motivo: m });
+});
 test('409 sem corpo legivel -> generica', () => {
   for (const corpo of [null, undefined, 'x', {}, { erro: '' }, { erro: 5 }]) {
     assert.deepEqual(traduzirRespostaReenvio(409, corpo), { ok: false, motivo: GENERICA });

@@ -3,6 +3,7 @@
 // de excecao em respostas ou logs. Nao usa jwtAuth nem token de demonstracao.
 
 const DIA_MS = 24 * 60 * 60 * 1000;
+export const INTERVALO_REENVIO_MS = 2 * 60 * 1000;
 
 export function decidirReenvio(
   a: { status: string; dataVencimento: Date | null },
@@ -32,6 +33,8 @@ export type AssinaturaReenvio = {
   status: string;
   dataVencimento: Date | null;
   email: string;
+  reenviadoEm: Date | null;
+  reenviadoPor: string | null;
 };
 
 export type ContextoReenvio = {
@@ -40,9 +43,12 @@ export type ContextoReenvio = {
   papelDoUsuario(userId: string): Promise<string | null>;
   buscarAssinatura(id: string): Promise<AssinaturaReenvio | null>;
   enviarEmail(a: { id: string; email: string }): Promise<'convite' | 'redefinicao'>;
-  registrarReenvio(assinaturaId: string, adminId: string): Promise<void>;
+  // Update condicional atomico: false quando outro reenvio ocorreu dentro do intervalo.
+  reservarReenvio(assinaturaId: string, adminId: string, limite: Date): Promise<boolean>;
+  liberarReenvio(assinaturaId: string, anterior: { em: Date | null; por: string | null }): Promise<void>;
   agora(): Date;
   toleranciaDias: number;
+  intervaloMs: number;
   // So recebe campos fixos, nunca PII, token, message ou stack.
   log?(nivel: 'warn' | 'error', dados: Record<string, string | undefined>): void;
 };
@@ -93,7 +99,7 @@ export async function tratarReenvio(
     return { status: 400, corpo: { erro: 'requisição inválida' } };
   }
 
-  let etapa = 'buscar';
+  let etapa: 'buscar' | 'reservar' | 'enviar' | 'liberar' = 'buscar';
   try {
     const assinatura = await ctx.buscarAssinatura(assinaturaId);
     if (!assinatura) return { status: 404, corpo: { erro: 'assinatura não encontrada' } };
@@ -101,11 +107,25 @@ export async function tratarReenvio(
     const decisao = decidirReenvio(assinatura, ctx.agora(), ctx.toleranciaDias);
     if ('motivo' in decisao) return { status: 409, corpo: { erro: decisao.motivo } };
 
+    etapa = 'reservar';
+    const limite = new Date(ctx.agora().getTime() - ctx.intervaloMs);
+    if (!(await ctx.reservarReenvio(assinatura.id, adminId, limite))) {
+      return { status: 429, corpo: { erro: 'Convite reenviado há instantes. Aguarde 2 minutos.' } };
+    }
+
     etapa = 'enviar';
-    const tipo = await ctx.enviarEmail({ id: assinatura.id, email: assinatura.email });
-    etapa = 'registrar';
-    await ctx.registrarReenvio(assinatura.id, adminId);
-    return { status: 200, corpo: { ok: true, tipo } };
+    try {
+      const tipo = await ctx.enviarEmail({ id: assinatura.id, email: assinatura.email });
+      return { status: 200, corpo: { ok: true, tipo } };
+    } catch (e) {
+      ctx.log?.('error', { etapa, erro: e instanceof Error ? e.name : 'desconhecido' });
+      try {
+        await ctx.liberarReenvio(assinatura.id, { em: assinatura.reenviadoEm, por: assinatura.reenviadoPor });
+      } catch (e2) {
+        ctx.log?.('error', { etapa: 'liberar', erro: e2 instanceof Error ? e2.name : 'desconhecido' });
+      }
+      return { status: 500, corpo: { erro: 'falha ao reenviar' } };
+    }
   } catch (e) {
     ctx.log?.('error', { etapa, erro: e instanceof Error ? e.name : 'desconhecido' });
     return { status: 500, corpo: { erro: 'falha ao reenviar' } };

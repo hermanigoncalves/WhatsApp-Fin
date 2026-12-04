@@ -206,7 +206,7 @@ export function criarDepsReenvio(db: SupabaseClient, appUrl: string) {
     async buscarAssinatura(id: string) {
       const { data, error } = await db
         .from('assinaturas')
-        .select('id, status, data_vencimento, email')
+        .select('id, status, data_vencimento, email, convite_reenviado_em, convite_reenviado_por')
         .eq('id', id)
         .maybeSingle();
       if (error) throw new Error(erroSeguro('Falha ao buscar assinatura', error));
@@ -216,6 +216,8 @@ export function criarDepsReenvio(db: SupabaseClient, appUrl: string) {
         status: data.status as string,
         dataVencimento: data.data_vencimento ? new Date(data.data_vencimento) : null,
         email: data.email as string,
+        reenviadoEm: data.convite_reenviado_em ? new Date(data.convite_reenviado_em) : null,
+        reenviadoPor: (data.convite_reenviado_por as string | null) ?? null,
       };
     },
 
@@ -223,15 +225,26 @@ export function criarDepsReenvio(db: SupabaseClient, appUrl: string) {
       return (await enviarLinkPeloN8n(db, a.email, undefined, redirectTo)).tipo;
     },
 
-    async registrarReenvio(assinaturaId: string, adminId: string): Promise<void> {
+    async reservarReenvio(assinaturaId: string, adminId: string, limite: Date): Promise<boolean> {
+      const { data, error } = await db
+        .from('assinaturas')
+        .update({ convite_reenviado_por: adminId, convite_reenviado_em: new Date().toISOString() })
+        .eq('id', assinaturaId)
+        .or(`convite_reenviado_em.is.null,convite_reenviado_em.lt.${limite.toISOString()}`)
+        .select('id');
+      if (error) throw new Error(erroSeguro('Falha ao reservar reenvio', error));
+      return (data ?? []).length > 0;
+    },
+
+    async liberarReenvio(
+      assinaturaId: string,
+      anterior: { em: Date | null; por: string | null },
+    ): Promise<void> {
       const { error } = await db
         .from('assinaturas')
-        .update({
-          convite_reenviado_por: adminId,
-          convite_reenviado_em: new Date().toISOString(),
-        })
+        .update({ convite_reenviado_em: anterior.em?.toISOString() ?? null, convite_reenviado_por: anterior.por })
         .eq('id', assinaturaId);
-      if (error) throw new Error(erroSeguro('Falha ao registrar reenvio', error));
+      if (error) throw new Error(erroSeguro('Falha ao liberar reenvio', error));
     },
   };
 }

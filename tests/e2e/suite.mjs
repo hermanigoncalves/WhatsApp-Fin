@@ -1043,7 +1043,9 @@ async function runBackendSuite() {
                 ? { id: 'ass-canceled', email: 'canc@finalzap.test', status: 'Cancelado', dataVencimento: new Date('2026-12-23T23:59:59Z') }
                 : null,
           enviarEmail: async () => 'convite',
-          registrarReenvio: async () => {},
+          reservarReenvio: async () => true,
+          liberarReenvio: async () => {},
+          intervaloMs: 120000,
         };
 
         // 405 on GET
@@ -1295,9 +1297,12 @@ async function runBackendSuite() {
             return s ? { id: s.id, email: s.email, status: s.status, dataVencimento: s.dataVencimento } : null;
           },
           enviarEmail: async () => 'redefinicao',
-          registrarReenvio: async (assId, admId) => {
+          reservarReenvio: async (assId, admId) => {
             db.reenvios.push({ assId, admId });
+            return true;
           },
+          liberarReenvio: async () => {},
+          intervaloMs: 120000,
         };
 
         const resendOk = await tratarReenvio(

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decidirReenvio, tratarReenvio } from '../lib/admin/reenvio.ts';
+import { decidirReenvio, tratarReenvio, INTERVALO_REENVIO_MS } from '../lib/admin/reenvio.ts';
 
 const AGORA = new Date('2026-11-16T12:00:00Z');
 const dias = (n: number) => new Date(AGORA.getTime() + n * 86400000);
@@ -40,6 +40,7 @@ test('decidirReenvio: Ativo sem dataVencimento', () => {
 });
 
 const EMAIL = 'cliente@exemplo.com';
+const PREV_EM = new Date('2026-11-16T10:00:00Z');
 
 function montar(over: Record<string, unknown> = {}, reqOver: Record<string, unknown> = {}) {
   const c = {
@@ -48,6 +49,8 @@ function montar(over: Record<string, unknown> = {}, reqOver: Record<string, unkn
     buscar: 0,
     enviar: 0,
     registrar: [] as any[][],
+    liberar: [] as any[][],
+    ordem: [] as string[],
     corpo: 0,
     logs: [] as any[][],
   };
@@ -63,16 +66,23 @@ function montar(over: Record<string, unknown> = {}, reqOver: Record<string, unkn
     buscarAssinatura: async (id: string) => {
       c.buscar++;
       return id === 'a1'
-        ? { id: 'a1', status: 'Ativo', dataVencimento: dias(5), email: EMAIL }
+        ? { id: 'a1', status: 'Ativo', dataVencimento: dias(5), email: EMAIL, reenviadoEm: PREV_EM, reenviadoPor: 'admin-0' }
         : null;
     },
     enviarEmail: async () => {
       c.enviar++;
+      c.ordem.push('enviar');
       return 'convite';
     },
-    registrarReenvio: async (...a: any[]) => {
+    reservarReenvio: async (...a: any[]) => {
+      c.ordem.push('reservar');
       c.registrar.push(a);
+      return true;
     },
+    liberarReenvio: async (...a: any[]) => {
+      c.liberar.push(a);
+    },
+    intervaloMs: INTERVALO_REENVIO_MS,
     agora: () => AGORA,
     toleranciaDias: 3,
     log: (...a: any[]) => c.logs.push(a),
@@ -186,7 +196,7 @@ test('200 com convite e com redefinicao; registra (assinaturaId, adminId)', asyn
     const { ctx, req, c } = montar({ enviarEmail: async () => tipo });
     const r = await tratarReenvio(req, ctx);
     assert.deepEqual(r, { status: 200, corpo: { ok: true, tipo } });
-    assert.deepEqual(c.registrar, [['a1', 'admin-1']]);
+    assert.deepEqual(c.registrar, [['a1', 'admin-1', new Date(AGORA.getTime() - 120000)]]);
   }
 });
 
@@ -198,7 +208,7 @@ test('500 generico quando enviarEmail lanca; nao registra; log sem PII', async (
   });
   const r = await tratarReenvio(req, ctx);
   assert.deepEqual(r, { status: 500, corpo: { erro: 'falha ao reenviar' } });
-  assert.equal(c.registrar.length, 0);
+  assert.equal(c.liberar.length, 1);
   const todo = JSON.stringify([r, c.logs]);
   assert.ok(!todo.includes(EMAIL));
   assert.ok(!todo.includes('tok-admin'));
@@ -207,14 +217,56 @@ test('500 generico quando enviarEmail lanca; nao registra; log sem PII', async (
   assert.deepEqual(c.logs[0], ['error', { etapa: 'enviar', erro: 'TypeError' }]);
 });
 
-test('500 quando registrarReenvio lanca, com etapa registrar e sem PII', async () => {
+test('500 quando reservarReenvio lanca, com etapa reservar, sem envio e sem PII', async () => {
   const { ctx, req, c } = montar({
-    registrarReenvio: async () => {
+    reservarReenvio: async () => {
       throw new Error(EMAIL);
     },
   });
   const r = await tratarReenvio(req, ctx);
   assert.deepEqual(r, { status: 500, corpo: { erro: 'falha ao reenviar' } });
+  assert.equal(c.enviar, 0);
   assert.ok(!JSON.stringify(c.logs).includes(EMAIL));
-  assert.deepEqual(c.logs[0], ['error', { etapa: 'registrar', erro: 'Error' }]);
+  assert.deepEqual(c.logs[0], ['error', { etapa: 'reservar', erro: 'Error' }]);
+});
+
+test('429 quando reservarReenvio devolve false, sem enviar', async () => {
+  const { ctx, req, c } = montar({ reservarReenvio: async () => false });
+  const r = await tratarReenvio(req, ctx);
+  assert.deepEqual(r, { status: 429, corpo: { erro: 'Convite reenviado há instantes. Aguarde 2 minutos.' } });
+  assert.equal(c.enviar, 0);
+});
+
+test('reserva com limite = agora - intervalo, antes do envio', async () => {
+  const { ctx, req, c } = montar();
+  const r = await tratarReenvio(req, ctx);
+  assert.equal(r.status, 200);
+  assert.deepEqual(c.registrar[0], ['a1', 'admin-1', new Date(AGORA.getTime() - 120000)]);
+  assert.deepEqual(c.ordem, ['reservar', 'enviar']);
+});
+
+test('envio falha: libera a reserva com o valor anterior e loga etapa enviar', async () => {
+  const { ctx, req, c } = montar({
+    enviarEmail: async () => {
+      throw new Error(EMAIL);
+    },
+  });
+  const r = await tratarReenvio(req, ctx);
+  assert.equal(r.status, 500);
+  assert.deepEqual(c.liberar, [['a1', { em: PREV_EM, por: 'admin-0' }]]);
+  assert.deepEqual(c.logs[0], ['error', { etapa: 'enviar', erro: 'Error' }]);
+});
+
+test('envio e liberacao falham: 500 com log de liberar', async () => {
+  const { ctx, req, c } = montar({
+    enviarEmail: async () => {
+      throw new Error('x');
+    },
+    liberarReenvio: async () => {
+      throw new Error('y');
+    },
+  });
+  const r = await tratarReenvio(req, ctx);
+  assert.equal(r.status, 500);
+  assert.deepEqual(c.logs.map((l) => l[1].etapa), ['enviar', 'liberar']);
 });

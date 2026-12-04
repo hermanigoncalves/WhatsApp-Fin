@@ -48,6 +48,7 @@ export default function Administrador() {
   const abaUrl = params.get('aba');
   const tab: Tab = abaUrl === 'tokens' || abaUrl === 'custos' || abaUrl === 'assinaturas' || abaUrl === 'whatsapp' ? abaUrl : 'dashboard';
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [reenviando, setReenviando] = useState<string | null>(null);
   const [custoModalOpen, setCustoModalOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [custoEditId, setCustoEditId] = useState<string | null>(null);
@@ -287,7 +288,9 @@ export default function Administrador() {
   };
 
   const handleReenviar = async (id: string) => {
+    if (reenviando) return;
     if (!window.confirm('Reenviar o convite de acesso para o e-mail desta assinatura?')) return;
+    setReenviando(id);
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) throw new Error('Sessão expirada.');
@@ -300,6 +303,8 @@ export default function Administrador() {
       alert(r.ok ? (r.tipo === 'convite' ? 'Convite reenviado.' : 'E-mail de redefinição de senha enviado.') : r.motivo);
     } catch (e) {
       alert(e instanceof Error && e.message === 'Sessão expirada.' ? 'Sessão expirada. Entre novamente.' : 'Não foi possível reenviar o convite agora.');
+    } finally {
+      setReenviando(null);
     }
   };
 
@@ -521,7 +526,7 @@ export default function Administrador() {
                               <Button variant="ghost" size="sm" onClick={() => handleEditar(a)} className="h-8 w-8 p-0 text-slate-400 hover:text-green-600">
                                 <Edit size={16} />
                               </Button>
-                              <Button variant="ghost" size="sm" title="Reenviar convite" onClick={() => handleReenviar(a.id)} className="h-8 w-8 p-0 text-slate-400 hover:text-blue-600">
+                              <Button variant="ghost" size="sm" title="Reenviar convite" onClick={() => handleReenviar(a.id)} disabled={reenviando === a.id} className="h-8 w-8 p-0 text-slate-400 hover:text-blue-600">
                                 <Mail size={16} />
                               </Button>
                               <Button variant="ghost" size="sm" onClick={() => handleExcluir(a.id)} className="h-8 w-8 p-0 text-slate-400 hover:text-red-500">

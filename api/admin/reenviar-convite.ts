@@ -1,5 +1,5 @@
 import { TOLERANCIA_DIAS } from '../../lib/hotmart/eventos';
-import { tratarReenvio } from '../../lib/admin/reenvio';
+import { tratarReenvio, INTERVALO_REENVIO_MS } from '../../lib/admin/reenvio';
 import { criarClienteAdmin, criarDepsReenvio } from '../../lib/supabaseAdmin';
 
 // Sem CORS: so o painel admin chama, com Authorization: Bearer (sessao do Supabase).
@@ -28,7 +28,7 @@ export default async function handler(req: any, res: any) {
         return req.body;
       },
     },
-    { ...deps, agora: () => new Date(), toleranciaDias: TOLERANCIA_DIAS, log },
+    { ...deps, agora: () => new Date(), toleranciaDias: TOLERANCIA_DIAS, intervaloMs: INTERVALO_REENVIO_MS, log },
   );
   res.status(status).json(corpo);
 }

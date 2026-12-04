@@ -1,5 +1,5 @@
 // Traducao pura da resposta de POST /api/admin/reenviar-convite. Sem imports.
-// Nunca devolve texto cru do servidor, exceto o motivo de recusa do 409.
+// Nunca devolve texto cru do servidor, exceto o motivo de recusa do 409/429.
 
 export type ResultadoReenvio =
   | { ok: true; tipo: 'convite' | 'redefinicao' }
@@ -15,7 +15,7 @@ export function traduzirRespostaReenvio(status: number, corpo: unknown): Resulta
     if (obj.tipo === 'convite' || obj.tipo === 'redefinicao') return { ok: true, tipo: obj.tipo };
     return { ok: false, motivo: GENERICA };
   }
-  if (status === 409) {
+  if (status === 409 || status === 429) {
     const erro = obj.erro;
     return { ok: false, motivo: typeof erro === 'string' && erro.trim() ? erro : GENERICA };
   }
