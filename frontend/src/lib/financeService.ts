@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { lerTodasPaginas } from './paginacao';
 import { hojeISO, mesAtual, somarDias, vencimentosMensais } from './datas';
 import { chamarMarcarContaPaga, type ResultadoContaPaga } from './contaPaga';
 
@@ -634,12 +635,14 @@ export async function listar_assinaturas(
 }
 
 export async function listar_todas_assinaturas(): Promise<TipoAssinatura[]> {
-  const { data, error } = await supabase
-    .from('assinaturas')
-    .select('*')
-    .order('data_vencimento', { ascending: true });
-  if (error) throw error;
-  return (data || []) as TipoAssinatura[];
+  return lerTodasPaginas<TipoAssinatura>((de, ate) =>
+    supabase
+      .from('assinaturas')
+      .select('*')
+      .order('data_vencimento', { ascending: true })
+      .order('id')
+      .range(de, ate)
+  );
 }
 
 export async function cadastrar_assinatura(
@@ -747,15 +750,18 @@ export async function listar_uso_servico(
 }
 
 export async function listar_todo_uso_servico(inicio: string, fim: string): Promise<UsoServico[]> {
-  const { data, error } = await supabase
-    .from('uso_servico')
-    .select('*')
-    .gte('data', inicio)
-    .lte('data', fim)
-    .order('data', { ascending: false })
-    .limit(1000);
-  if (error) throw error;
-  return (data || []) as UsoServico[];
+  // shortcut: soma no navegador; trocar por RPC de agregação se o período passar de ~20 mil linhas.
+  return lerTodasPaginas<UsoServico>((de, ate) =>
+    supabase
+      .from('uso_servico')
+      .select('servico, custo_usd, custo_brl, tokens_entrada, tokens_saida, data, id')
+      .gte('data', inicio)
+      .lte('data', fim)
+      .order('data', { ascending: false })
+      .order('id')
+      .range(de, ate)
+      .returns<UsoServico[]>()
+  );
 }
 
 export async function registrar_uso_servico(
@@ -850,12 +856,14 @@ export async function listar_custos_fixos(
 }
 
 export async function listar_todos_custos_fixos(): Promise<CustoFixo[]> {
-  const { data, error } = await supabase
-    .from('custos_fixos')
-    .select('*')
-    .order('vencimento', { ascending: true });
-  if (error) throw error;
-  return (data || []) as CustoFixo[];
+  return lerTodasPaginas<CustoFixo>((de, ate) =>
+    supabase
+      .from('custos_fixos')
+      .select('*')
+      .order('vencimento', { ascending: true })
+      .order('id')
+      .range(de, ate)
+  );
 }
 
 export async function cadastrar_custo_fixo(

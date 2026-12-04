@@ -93,15 +93,23 @@ export default function Administrador() {
     meses: '12',
   });
 
+  const geracao = useRef(0);
   const carregar = async () => {
+    const minha = ++geracao.current;
     try {
       setErroLocal(null);
-      setAssinaturas(await listar_todas_assinaturas());
-      setCustosFixos(await listar_todos_custos_fixos());
       const { inicio, fim } = periodoRef.current;
-      setUsos(periodoValido(periodoRef.current) ? await listar_todo_uso_servico(inicio, fim) : []);
+      const [ass, custos, uso] = await Promise.all([
+        listar_todas_assinaturas(),
+        listar_todos_custos_fixos(),
+        periodoValido(periodoRef.current) ? listar_todo_uso_servico(inicio, fim) : Promise.resolve([] as UsoServico[]),
+      ]);
+      if (minha !== geracao.current) return;
+      setAssinaturas(ass);
+      setCustosFixos(custos);
+      setUsos(uso);
     } catch {
-      setErroLocal('Não foi possível carregar os dados administrativos.');
+      if (minha === geracao.current) setErroLocal('Não foi possível carregar os dados administrativos.');
     }
   };
 
