@@ -1,5 +1,6 @@
 import { aplicarCors } from '../../lib/serverEnv';
-import { CHAVES_CREDENCIAL, cifrarValor, decifrarValor, exigirAdmin, type ChaveCredencial } from '../../lib/admin/credenciais';
+import { CHAVES_CREDENCIAL, exigirAdmin, type ChaveCredencial } from '../../lib/admin/credenciais';
+import { cifrarValor, decifrarValor, ErroCifra, MENSAGEM_ERRO_CIFRA } from '../../lib/admin/cifra';
 
 export default async function handler(req: any, res: any) {
   aplicarCors(req, res, 'GET, PUT, OPTIONS');
@@ -10,6 +11,8 @@ export default async function handler(req: any, res: any) {
     const supabase = await exigirAdmin(req, res);
     if (!supabase) return;
 
+    const segredo = process.env.CREDENCIAIS_ENCRYPTION_KEY;
+
     if (req.method === 'PUT') {
       const { chave, valor } = req.body ?? {};
       if (!CHAVES_CREDENCIAL.includes(chave)) return res.status(400).json({ error: 'Credencial inválida.' });
@@ -17,7 +20,7 @@ export default async function handler(req: any, res: any) {
       if (texto.length > 2000) return res.status(400).json({ error: 'Valor longo demais.' });
 
       const { error } = texto
-        ? await supabase.from('credenciais_servico').upsert({ chave, valor: cifrarValor(texto), atualizado_em: new Date().toISOString() })
+        ? await supabase.from('credenciais_servico').upsert({ chave, valor: cifrarValor(texto, segredo), atualizado_em: new Date().toISOString() })
         : await supabase.from('credenciais_servico').delete().eq('chave', chave);
       if (error) throw error;
     }
@@ -27,11 +30,12 @@ export default async function handler(req: any, res: any) {
     const salvas = new Map((data ?? []).map((l) => [l.chave as ChaveCredencial, l.valor as string]));
     const credenciais = CHAVES_CREDENCIAL.map((chave) => {
       const bruto = salvas.get(chave) || process.env[chave];
-      const valor = bruto ? decifrarValor(bruto) : undefined;
+      const valor = bruto ? decifrarValor(bruto, segredo) : undefined;
       return { chave, configurada: !!valor, final: valor ? valor.slice(-4) : null };
     });
     return res.status(200).json({ credenciais });
   } catch (e: any) {
+    if (e instanceof ErroCifra) return res.status(500).json({ error: MENSAGEM_ERRO_CIFRA[e.codigo] });
     console.error('[credenciais] falha:', e?.name);
     return res.status(500).json({ error: 'Erro interno.' });
   }

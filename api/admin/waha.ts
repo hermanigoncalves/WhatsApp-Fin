@@ -1,5 +1,6 @@
 import { aplicarCors } from '../../lib/serverEnv';
 import { exigirAdmin, lerCredencial } from '../../lib/admin/credenciais';
+import { ErroCifra, MENSAGEM_ERRO_CIFRA } from '../../lib/admin/cifra';
 
 const SESSAO_PADRAO = 'FinalZap';
 const ACOES: Record<string, string> = { start: 'start', stop: 'stop', logout: 'logout' };
@@ -116,6 +117,7 @@ export default async function handler(req: any, res: any) {
     }
     return res.status(200).json({ session: sessao, status: sessaoDados.status, me: sessaoDados.me ?? null, qr });
   } catch (e: any) {
+    if (e instanceof ErroCifra) return res.status(500).json({ error: MENSAGEM_ERRO_CIFRA[e.codigo] });
     console.error('[waha] falha:', e?.name);
     return res.status(502).json({ error: 'Não foi possível falar com o WAHA.' });
   }

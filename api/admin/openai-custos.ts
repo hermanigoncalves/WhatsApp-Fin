@@ -1,5 +1,6 @@
 import { aplicarCors } from '../../lib/serverEnv';
 import { exigirAdmin, lerCredencial } from '../../lib/admin/credenciais';
+import { ErroCifra, MENSAGEM_ERRO_CIFRA } from '../../lib/admin/cifra';
 
 /** Gasto real do mês na OpenAI (Costs API, exige Admin Key). Somente administrador. */
 export default async function handler(req: any, res: any) {
@@ -39,6 +40,7 @@ export default async function handler(req: any, res: any) {
     }
     return res.status(200).json({ total: Math.round(total * 1e4) / 1e4, moeda });
   } catch (e: any) {
+    if (e instanceof ErroCifra) return res.status(500).json({ error: MENSAGEM_ERRO_CIFRA[e.codigo] });
     console.error('[openai-custos] falha:', e?.name);
     return res.status(500).json({ error: 'Erro interno.' });
   }
