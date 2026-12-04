@@ -548,7 +548,8 @@ export default function Administrador() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 block">Telefone</label>
-              <input required={!editId} type="tel" value={form.telefone} onChange={(e) => setForm({ ...form, telefone: e.target.value })} className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-green-500 outline-none" />
+              <input required={!editId} type="tel" readOnly={!!editId} value={form.telefone} onChange={(e) => setForm({ ...form, telefone: e.target.value })} className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-green-500 outline-none read-only:bg-slate-100 read-only:cursor-not-allowed dark:read-only:bg-slate-800" />
+              {editId && <p className="text-xs text-slate-400 mt-1">Telefone não pode ser alterado aqui: ele liga a assinatura ao WhatsApp.</p>}
             </div>
             <div>
               <label className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-1 block">Nome</label>
