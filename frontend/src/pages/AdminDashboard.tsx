@@ -19,7 +19,7 @@ export default function AdminDashboard({ periodo }: { periodo: Periodo }) {
   const [canceladas, setCanceladas] = useState(0);
   const [inadimplentes, setInadimplentes] = useState(0);
   const [inativos, setInativos] = useState(0);
-  const [outraMoeda, setOutraMoeda] = useState(0);
+  const [outraMoeda, setOutraMoeda] = useState<number | 'falhou' | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [cotacao, setCotacao] = useState<{ valor: number; em: Date | null; falhou: boolean }>({ valor: COTACAO_PADRAO, em: null, falhou: false });
 
@@ -27,11 +27,13 @@ export default function AdminDashboard({ periodo }: { periodo: Periodo }) {
   useEffect(() => {
     if (!valido) return;
     let ativo = true;
+    setOutraMoeda(null);
     resumo_admin_periodo(periodo.inicio, periodo.fim)
       .then((r) => ativo && (setDadosPeriodo(r), setErro(null)))
       .catch((e) => ativo && setErro(e instanceof Error ? e.message : 'Falha ao carregar o período.'));
-    supabase.from('entradas').select('transacao', { count: 'exact', head: true }).neq('moeda', 'BRL').gte('data', periodo.inicio).lte('data', periodo.fim)
-      .then((r) => ativo && setOutraMoeda(r.error ? 0 : r.count ?? 0));
+    Promise.resolve(supabase.from('entradas').select('transacao', { count: 'exact', head: true }).neq('moeda', 'BRL').gte('data', periodo.inicio).lte('data', periodo.fim))
+      .then((r) => ativo && setOutraMoeda(r.error ? 'falhou' : r.count ?? 0))
+      .catch(() => ativo && setOutraMoeda('falhou'));
     return () => { ativo = false; };
   }, [periodo, valido]);
 
@@ -99,7 +101,8 @@ export default function AdminDashboard({ periodo }: { periodo: Periodo }) {
 
   return (
     <>
-      {outraMoeda > 0 && <p className="text-xs text-amber-600 dark:text-amber-400">{`${outraMoeda} venda(s) em outra moeda no período não entram na receita.`}</p>}
+      {outraMoeda === 'falhou' && <p className="text-xs text-amber-600 dark:text-amber-400">Não foi possível verificar vendas em outra moeda no período.</p>}
+      {typeof outraMoeda === 'number' && outraMoeda > 0 && <p className="text-xs text-amber-600 dark:text-amber-400">{`${outraMoeda} venda(s) em outra moeda no período não entram na receita.`}</p>}
       <p className={`text-xs ${cotacao.falhou ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500'}`}>
         {cotacao.falhou
           ? `Cotação do dólar indisponível agora: usando US$ 1 = ${formatCurrency(cotacao.valor)} (valor padrão).`
