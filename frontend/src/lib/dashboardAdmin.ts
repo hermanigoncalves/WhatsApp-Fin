@@ -47,5 +47,8 @@ export const periodoValido = (p: Periodo) => !!p.inicio && !!p.fim && p.inicio <
 export const noPeriodo = (data: string | null | undefined, p: Periodo) =>
   !!data && data.slice(0, 10) >= p.inicio && data.slice(0, 10) <= p.fim;
 
+export const naFaixa = (dia: string | null | undefined, de: string, ate: string) =>
+  (!de && !ate) || (!!dia && (!de || dia >= de) && (!ate || dia <= ate));
+
 /** Padrão de toda tela: do 1º ao último dia do mês atual. */
 export const periodoMesAtual = (hoje: string): Periodo => limitesDoMes(hoje);

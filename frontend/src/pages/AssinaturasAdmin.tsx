@@ -9,8 +9,8 @@ import { Plus, Edit, Trash2, Save, Check, Mail } from 'lucide-react';
 import { traduzirRespostaReenvio } from '../lib/reenvio';
 import AdminDashboard from './AdminDashboard';
 import FiltroPeriodo from '../components/FiltroPeriodo';
-import { noPeriodo, periodoMesAtual, periodoValido, type Periodo } from '../lib/dashboardAdmin';
-import { hojeISO } from '../lib/datas';
+import { naFaixa, noPeriodo, periodoMesAtual, periodoValido, type Periodo } from '../lib/dashboardAdmin';
+import { diaSP, hojeISO } from '../lib/datas';
 
 const STATUS_CORES: Record<string, string> = {
   Ativo: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 border-green-200 dark:border-green-800/50',
@@ -69,6 +69,8 @@ export default function Administrador() {
   const [periodo, setPeriodo] = useState<Periodo>(() => periodoMesAtual(hojeISO()));
   const periodoRef = useRef(periodo);
   periodoRef.current = periodo;
+  const filtroVazio = { inicioDe: '', inicioAte: '', fimDe: '', fimAte: '' };
+  const [filtroAss, setFiltroAss] = useState(filtroVazio);
   const formVazio = {
     telefone: '',
     nome: '',
@@ -380,7 +382,10 @@ export default function Administrador() {
     if (await executar(() => atualizar_custo_fixo(id, { status: 'pago' }))) await carregar();
   };
 
-  const assinaturasPeriodo = assinaturas.filter((a) => noPeriodo(a.data_inicio ?? a.created_at, periodo));
+  const filtrandoAss = Object.values(filtroAss).some(Boolean);
+  const assinaturasFiltradas = assinaturas.filter((a) =>
+    naFaixa(a.data_inicio && diaSP(a.data_inicio), filtroAss.inicioDe, filtroAss.inicioAte)
+    && naFaixa(a.data_vencimento && diaSP(a.data_vencimento), filtroAss.fimDe, filtroAss.fimAte));
   const custosPeriodo = custosFixos.filter((c) => noPeriodo(c.vencimento, periodo));
   const resumoUso = usos
     .reduce<Record<string, { custo: number; tokens: number }>>((acc, u) => {
@@ -400,7 +405,7 @@ export default function Administrador() {
         </p>
       </div>
 
-      <FiltroPeriodo valor={periodo} onChange={setPeriodo} />
+      {tab !== 'assinaturas' && <FiltroPeriodo valor={periodo} onChange={setPeriodo} />}
 
       {erroLocal && (
         <div role="alert" className="p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40 text-red-700 dark:text-red-400 text-sm">
@@ -411,14 +416,40 @@ export default function Administrador() {
       {tab === 'dashboard' && <AdminDashboard periodo={periodo} />}
       {tab === 'assinaturas' && (
         <>
+          <div className="flex flex-wrap items-end gap-3">
+            {([
+              ['inicioDe', 'Início de'],
+              ['inicioAte', 'Início até'],
+              ['fimDe', 'Vencimento de'],
+              ['fimAte', 'Vencimento até'],
+            ] as const).map(([k, rotulo]) => (
+              <label key={k} className="text-sm text-slate-600 dark:text-slate-300">
+                <span className="block mb-1">{rotulo}</span>
+                <input
+                  type="date"
+                  value={filtroAss[k]}
+                  onChange={(e) => setFiltroAss({ ...filtroAss, [k]: e.target.value })}
+                  className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+                />
+              </label>
+            ))}
+            <button
+              type="button"
+              disabled={!filtrandoAss}
+              onClick={() => setFiltroAss(filtroVazio)}
+              className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+            >
+              Limpar filtro
+            </button>
+          </div>
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
               <Card>
                 <CardContent className="p-6">
-                  <p className="text-sm text-slate-500 mb-1">Assinaturas no período</p>
-                  <p className="text-2xl font-bold text-slate-900 dark:text-white">{assinaturasPeriodo.length}</p>
+                  <p className="text-sm text-slate-500 mb-1">{filtrandoAss ? 'Assinaturas no filtro' : 'Total de assinaturas'}</p>
+                  <p className="text-2xl font-bold text-slate-900 dark:text-white">{assinaturasFiltradas.length}</p>
                   <p className="text-xs text-slate-400 mt-1">
-                    Ativas: {assinaturasPeriodo.filter(a => a.status === 'Ativo').length}
+                    Ativas: {assinaturasFiltradas.filter(a => a.status === 'Ativo').length}
                   </p>
                 </CardContent>
               </Card>
@@ -445,14 +476,14 @@ export default function Administrador() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {assinaturasPeriodo.length === 0 ? (
+                    {assinaturasFiltradas.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="px-6 py-8 text-center text-slate-400">
-                          Nenhuma assinatura cadastrada.
+                          {filtrandoAss ? 'Nenhuma assinatura neste filtro.' : 'Nenhuma assinatura cadastrada.'}
                         </td>
                       </tr>
                     ) : (
-                      assinaturasPeriodo.map((a) => (
+                      assinaturasFiltradas.map((a) => (
                         <tr key={a.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group">
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-3">

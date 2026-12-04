@@ -5,6 +5,8 @@ export function hojeISO(agora: Date = new Date()): string {
   return fmt.format(agora); // YYYY-MM-DD
 }
 
+export const diaSP = (valor: string): string => (valor.length > 10 ? hojeISO(new Date(valor)) : valor);
+
 export function mesAtual(agora: Date = new Date()): string {
   return hojeISO(agora).slice(0, 7); // YYYY-MM
 }

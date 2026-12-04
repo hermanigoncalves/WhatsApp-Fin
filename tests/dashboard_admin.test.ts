@@ -34,6 +34,19 @@ test('noPeriodo: início e fim inclusivos, aceita timestamp, rejeita vazio; peri
   assert.ok(periodoValido(p) && !periodoValido({ inicio: '2026-11-10', fim: '2026-11-01' }) && !periodoValido({ inicio: '', fim: '2026-11-01' }));
 });
 
+test('naFaixa: sem filtro passa tudo; com de/até inclusivos; data vazia só passa sem filtro', async () => {
+  const { naFaixa } = await import('../frontend/src/lib/dashboardAdmin.ts');
+  assert.ok(naFaixa(null, '', '') && naFaixa('2020-01-01', '', ''));
+  assert.ok(naFaixa('2026-12-01', '2026-12-01', '') && naFaixa('2026-12-31', '', '2026-12-31') && naFaixa('2026-12-15', '2026-12-01', '2026-12-31'));
+  assert.ok(!naFaixa('2026-11-30', '2026-12-01', '') && !naFaixa('2027-01-01', '', '2026-12-31') && !naFaixa(null, '2026-12-01', ''));
+});
+
+test('diaSP: timestamp vira o dia em Brasília; data pura fica igual', async () => {
+  const { diaSP } = await import('../frontend/src/lib/datas.ts');
+  assert.equal(diaSP('2026-12-11T02:59:59+00:00'), '2026-12-10'); // 23:59:59 de 10/12 em SP
+  assert.equal(diaSP('2026-12-10'), '2026-12-10');
+});
+
 test('vencimentosMensais: mesmo dia, mês curto usa o último dia, vira o ano', async () => {
   const { vencimentosMensais } = await import('../frontend/src/lib/datas.ts');
   assert.deepEqual(vencimentosMensais('2026-11-15', 3), ['2026-11-15', '2026-12-15', '2027-01-15']);
