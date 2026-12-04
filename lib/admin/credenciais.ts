@@ -11,7 +11,7 @@ export async function lerCredencial(supabase: SupabaseClient, chave: ChaveCreden
   if (error) throw error;
   const { valor, recifrar } = prepararLeitura(data?.valor, process.env[chave], process.env.CREDENCIAIS_ENCRYPTION_KEY);
   if (recifrar) {
-    const { error: erroGravacao } = await supabase.from('credenciais_servico').upsert({ chave, valor: recifrar, atualizado_em: new Date().toISOString() });
+    const { error: erroGravacao } = await supabase.from('credenciais_servico').update({ valor: recifrar, atualizado_em: new Date().toISOString() }).eq('chave', chave).eq('valor', data!.valor);
     if (erroGravacao) console.error('[credenciais] recifrar falhou:', chave);
   }
   return valor;

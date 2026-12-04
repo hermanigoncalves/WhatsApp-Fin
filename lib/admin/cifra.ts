@@ -34,9 +34,12 @@ export function decifrarValor(valor: string, segredo: string | undefined): strin
   const partes = valor.slice(PREFIXO_ENC.length).split(':');
   if (partes.length !== 3) throw new ErroCifra('FORMATO');
   const [ivB64, tagB64, dadosB64] = partes;
+  const iv = Buffer.from(ivB64, 'base64');
+  const tag = Buffer.from(tagB64, 'base64');
+  if (iv.length !== 12 || tag.length !== 16) throw new ErroCifra('FORMATO');
   try {
-    const decipher = createDecipheriv('aes-256-gcm', derivarChave(segredo), Buffer.from(ivB64, 'base64'));
-    decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
+    const decipher = createDecipheriv('aes-256-gcm', derivarChave(segredo), iv, { authTagLength: 16 });
+    decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(Buffer.from(dadosB64, 'base64')), decipher.final()]).toString('utf8');
   } catch {
     throw new ErroCifra('CHAVE_INCORRETA');

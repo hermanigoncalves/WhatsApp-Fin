@@ -25,6 +25,7 @@ test('valor cifrado sem segredo não vira "chave" de lixo', () => {
 test('segredo trocado dá CHAVE_INCORRETA; formato quebrado dá FORMATO', () => {
   assert.throws(() => decifrarValor(VETOR, 'outro'), codigo('CHAVE_INCORRETA'));
   assert.throws(() => decifrarValor('enc:v1:abc', S), codigo('FORMATO'));
+  assert.throws(() => decifrarValor('enc:v1:::', S), codigo('FORMATO'));
 });
 test('texto puro passa direto', () => {
   assert.equal(decifrarValor('http://waha:3000', undefined), 'http://waha:3000');
