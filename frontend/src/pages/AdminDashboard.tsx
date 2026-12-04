@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui';
 import { resumo_admin_mensal, resumo_admin_periodo, type ResumoAdminMes, type ResumoAdminPeriodo } from '../lib/financeService';
 import { supabase } from '../lib/supabase';
 import { formatCurrency } from '../utils/formatters';
-import { buscarCotacaoDolar, calcularMes, COTACAO_PADRAO, periodoValido, type Periodo } from '../lib/dashboardAdmin';
+import { buscarCotacaoDolar, calcularMes, COTACAO_PADRAO, periodoValido, taxaCancelamento, type Periodo } from '../lib/dashboardAdmin';
 
 const usd = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(v);
 
@@ -17,6 +17,9 @@ export default function AdminDashboard({ periodo }: { periodo: Periodo }) {
   const [dadosPeriodo, setDadosPeriodo] = useState<ResumoAdminPeriodo | null>(null);
   const [ativas, setAtivas] = useState(0);
   const [canceladas, setCanceladas] = useState(0);
+  const [inadimplentes, setInadimplentes] = useState(0);
+  const [inativos, setInativos] = useState(0);
+  const [outraMoeda, setOutraMoeda] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   const [cotacao, setCotacao] = useState<{ valor: number; em: Date | null; falhou: boolean }>({ valor: COTACAO_PADRAO, em: null, falhou: false });
 
@@ -27,6 +30,8 @@ export default function AdminDashboard({ periodo }: { periodo: Periodo }) {
     resumo_admin_periodo(periodo.inicio, periodo.fim)
       .then((r) => ativo && (setDadosPeriodo(r), setErro(null)))
       .catch((e) => ativo && setErro(e instanceof Error ? e.message : 'Falha ao carregar o período.'));
+    supabase.from('entradas').select('transacao', { count: 'exact', head: true }).neq('moeda', 'BRL').gte('data', periodo.inicio).lte('data', periodo.fim)
+      .then((r) => ativo && setOutraMoeda(r.error ? 0 : r.count ?? 0));
     return () => { ativo = false; };
   }, [periodo, valido]);
 
@@ -36,14 +41,20 @@ export default function AdminDashboard({ periodo }: { periodo: Periodo }) {
       resumo_admin_mensal(6),
       supabase.from('assinaturas').select('id', { count: 'exact', head: true }).eq('status', 'Ativo'),
       supabase.from('assinaturas').select('id', { count: 'exact', head: true }).eq('status', 'Cancelado'),
+      supabase.from('assinaturas').select('id', { count: 'exact', head: true }).eq('status', 'Inadimplente'),
+      supabase.from('assinaturas').select('id', { count: 'exact', head: true }).eq('status', 'Inativo'),
     ])
-      .then(([resumo, ok, canc]) => {
+      .then(([resumo, ok, canc, inad, inat]) => {
         if (!ativo) return;
         if (ok.error) throw ok.error;
         if (canc.error) throw canc.error;
+        if (inad.error) throw inad.error;
+        if (inat.error) throw inat.error;
         setMeses(resumo);
         setAtivas(ok.count ?? 0);
         setCanceladas(canc.count ?? 0);
+        setInadimplentes(inad.count ?? 0);
+        setInativos(inat.count ?? 0);
       })
       .catch((e) => ativo && setErro(e instanceof Error ? e.message : 'Falha ao carregar o dashboard.'));
     buscarCotacaoDolar()
@@ -55,12 +66,13 @@ export default function AdminDashboard({ periodo }: { periodo: Periodo }) {
   if (erro) {
     return <div role="alert" className="p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40 text-red-700 dark:text-red-400 text-sm">{erro}</div>;
   }
+  if (!valido) return <p role="alert" className="text-sm text-amber-600 dark:text-amber-400">Período inválido: a data inicial precisa ser anterior ou igual à final.</p>;
   if (!meses || !dadosPeriodo) return <p className="text-sm text-slate-500">Carregando...</p>;
 
   const dados = meses.map((x) => ({ ...x, ...calcularMes(x, cotacao.valor), nome: rotuloMes(x.mes) }));
   const atual = { ...dadosPeriodo, ...calcularMes(dadosPeriodo, cotacao.valor) };
   const custoMedio = ativas > 0 ? atual.despesas / ativas : 0;
-  const churn = ativas + canceladas > 0 ? (canceladas / (ativas + canceladas)) * 100 : 0;
+  const { taxa: churn, base } = taxaCancelamento({ ativos: ativas, cancelados: canceladas, inadimplentes, inativos });
   // shortcut: previsão = ativas x ticket médio (do período; senão 6 meses); plano anual não renova todo mês. Trocar por preço por plano se importar.
   const totalVendas = dados.reduce((t, x) => t + x.qtd_entradas, 0);
   const ticket = atual.qtd_entradas > 0
@@ -80,12 +92,14 @@ export default function AdminDashboard({ periodo }: { periodo: Periodo }) {
     { titulo: 'Custo médio por assinante', ...r(custoMedio), dica: 'Despesas do período ÷ assinantes ativos' },
     { titulo: 'Assinantes ativos', valor: String(ativas), dica: 'Status Ativo agora (não depende do período)' },
     { titulo: 'Assinantes cancelados', valor: String(canceladas), dica: 'Status Cancelado' },
-    { titulo: 'Taxa de cancelamento', valor: `${churn.toFixed(1).replace('.', ',')}%`, dica: `${canceladas} cancelado(s) de ${ativas + canceladas} (ativos + cancelados), hoje`, cor: churn > 10 ? 'text-red-600 dark:text-red-400' : undefined },
+    { titulo: 'Inadimplentes', valor: String(inadimplentes), dica: 'Status Inadimplente agora' },
+    { titulo: 'Taxa de cancelamento', valor: `${churn.toFixed(1).replace('.', ',')}%`, dica: `${canceladas} cancelado(s) de ${base} assinaturas (todos os status)`, cor: churn > 10 ? 'text-red-600 dark:text-red-400' : undefined },
     { titulo: 'Previsão próximo mês', ...r(previsao), dica: `${ativas} ativos × ticket médio ${formatCurrency(ticket)}` },
   ];
 
   return (
     <>
+      {outraMoeda > 0 && <p className="text-xs text-amber-600 dark:text-amber-400">{`${outraMoeda} venda(s) em outra moeda no período não entram na receita.`}</p>}
       <p className={`text-xs ${cotacao.falhou ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500'}`}>
         {cotacao.falhou
           ? `Cotação do dólar indisponível agora: usando US$ 1 = ${formatCurrency(cotacao.valor)} (valor padrão).`

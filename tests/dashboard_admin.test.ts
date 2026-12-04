@@ -53,3 +53,9 @@ test('vencimentosMensais: mesmo dia, mês curto usa o último dia, vira o ano', 
   assert.deepEqual(vencimentosMensais('2026-01-31', 4), ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']);
   assert.deepEqual(vencimentosMensais('2028-01-31', 2), ['2028-01-31', '2028-02-29']);
 });
+
+test('taxaCancelamento: cancelados sobre todos os status', async () => {
+  const { taxaCancelamento } = await import('../frontend/src/lib/dashboardAdmin.ts');
+  assert.deepEqual(taxaCancelamento({ ativos: 70, cancelados: 10, inadimplentes: 15, inativos: 5 }), { taxa: 10, base: 100 });
+  assert.deepEqual(taxaCancelamento({ ativos: 0, cancelados: 0, inadimplentes: 0, inativos: 0 }), { taxa: 0, base: 0 });
+});

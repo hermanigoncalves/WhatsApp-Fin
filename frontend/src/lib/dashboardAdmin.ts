@@ -52,3 +52,8 @@ export const naFaixa = (dia: string | null | undefined, de: string, ate: string)
 
 /** Padrão de toda tela: do 1º ao último dia do mês atual. */
 export const periodoMesAtual = (hoje: string): Periodo => limitesDoMes(hoje);
+
+export function taxaCancelamento(c: { ativos: number; cancelados: number; inadimplentes: number; inativos: number }): { taxa: number; base: number } {
+  const base = c.ativos + c.cancelados + c.inadimplentes + c.inativos;
+  return { taxa: base > 0 ? (c.cancelados / base) * 100 : 0, base };
+}
