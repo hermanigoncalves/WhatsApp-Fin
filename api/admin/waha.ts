@@ -15,38 +15,36 @@ export default async function handler(req: any, res: any) {
     const supabase = await exigirAdmin(req, res);
     if (!supabase) return;
 
-    const base = (await lerCredencial(supabase, 'WAHA_URL'))?.replace(/\/+$/, '');
-    const chave = await lerCredencial(supabase, 'WAHA_API_KEY');
+    const prazo = AbortSignal.timeout(25_000);
+
+    let baseBruta, chave, sessaoBruta, urlBancoBruta, segredoWebhook;
+    try {
+      baseBruta = await lerCredencial(supabase, 'WAHA_URL');
+      chave = await lerCredencial(supabase, 'WAHA_API_KEY');
+      sessaoBruta = await lerCredencial(supabase, 'WAHA_SESSION');
+      urlBancoBruta = await lerCredencial(supabase, 'WAHA_WEBHOOK_URL');
+      segredoWebhook = (await lerCredencial(supabase, 'WAHA_WEBHOOK_SECRET'))?.trim();
+    } catch (e) {
+      if (e instanceof ErroCifra) throw e;
+      console.error('[waha] falha ao ler credenciais:', e instanceof Error ? e.name : typeof e);
+      return res.status(500).json({ error: 'Erro interno ao ler a configuração.' });
+    }
+    const base = baseBruta?.replace(/\/+$/, '');
     if (!base || !chave || !/^https?:\/\//.test(base)) {
       return res.status(400).json({ error: 'Configure WAHA_URL e WAHA_API_KEY na tabela credenciais_servico do banco.' });
     }
-    const sessao = (await lerCredencial(supabase, 'WAHA_SESSION'))?.trim() || SESSAO_PADRAO;
+    const sessao = sessaoBruta?.trim() || SESSAO_PADRAO;
     const sessaoPath = encodeURIComponent(sessao);
+    let aviso: string | undefined;
 
     const waha = (caminho: string, init: RequestInit = {}) =>
       fetch(`${base}${caminho}`, {
         ...init,
         headers: { 'X-Api-Key': chave, Accept: 'application/json', ...init.headers },
-        signal: AbortSignal.timeout(20_000),
+        signal: prazo,
       });
 
-    if (req.method === 'POST' && req.body?.acao === 'webhook') {
-      const url = String(req.body?.url || (await lerCredencial(supabase, 'WAHA_WEBHOOK_URL')) || '').trim();
-      if (!/^https:\/\/[^\s]+$/.test(url)) return res.status(400).json({ error: 'Informe a URL https do webhook do n8n.' });
-      const segredoWebhook = (await lerCredencial(supabase, 'WAHA_WEBHOOK_SECRET')) || chave;
-      const atual = await waha(`/api/sessions/${sessaoPath}`);
-      if (!atual.ok) return res.status(502).json({ error: `WAHA respondeu ${atual.status}.` });
-      const config = {
-        ...((await atual.json()).config ?? {}),
-        webhooks: [{ url, events: ['message'], customHeaders: [{ name: 'X-Api-Key', value: segredoWebhook }] }],
-      };
-      const r = await waha(`/api/sessions/${sessaoPath}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: sessao, config }),
-      });
-      if (!r.ok) return res.status(502).json({ error: `WAHA respondeu ${r.status}.` });
-    } else if (req.method === 'POST') {
+    if (req.method === 'POST') {
       const acao = ACOES[req.body?.acao];
       if (!acao) return res.status(400).json({ error: 'Ação inválida.' });
 
@@ -83,27 +81,31 @@ export default async function handler(req: any, res: any) {
         if (!r.ok && r.status !== 422) return res.status(502).json({ error: `WAHA respondeu ${r.status}.` });
       }
 
-      const urlBanco = (await lerCredencial(supabase, 'WAHA_WEBHOOK_URL'))?.trim();
+      const urlBanco = urlBancoBruta?.trim();
       if (acao === 'start' && urlBanco && /^https:\/\/[^\s]+$/.test(urlBanco)) {
-        const segredoWebhook = (await lerCredencial(supabase, 'WAHA_WEBHOOK_SECRET')) || chave;
-        const atual = await waha(`/api/sessions/${sessaoPath}`);
-        if (atual.ok) {
-          const config = {
-            ...((await atual.json()).config ?? {}),
-            webhooks: [{ url: urlBanco, events: ['message'], customHeaders: [{ name: 'X-Api-Key', value: segredoWebhook }] }],
-          };
-          await waha(`/api/sessions/${sessaoPath}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name: sessao, config }),
-          });
+        if (!segredoWebhook) {
+          aviso = 'Webhook não reconfigurado. Defina WAHA_WEBHOOK_SECRET em credenciais_servico e clique em Conectar de novo.';
+        } else {
+          const atual = await waha(`/api/sessions/${sessaoPath}`);
+          if (atual.ok) {
+            const config = {
+              ...((await atual.json()).config ?? {}),
+              webhooks: [{ url: urlBanco, events: ['message'], customHeaders: [{ name: 'X-Api-Key', value: segredoWebhook }] }],
+            };
+            const r = await waha(`/api/sessions/${sessaoPath}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name: sessao, config }),
+            });
+            if (!r.ok) aviso = `Sessão iniciada, mas o WAHA recusou o webhook (HTTP ${r.status}).`;
+          }
         }
       }
     }
 
     const rs = await waha(`/api/sessions/${sessaoPath}`);
     if (rs.status === 401 || rs.status === 403) return res.status(502).json({ error: 'Chave do WAHA recusada.' });
-    if (rs.status === 404) return res.status(200).json({ session: sessao, status: 'STOPPED', me: null, qr: null });
+    if (rs.status === 404) return res.status(200).json({ session: sessao, status: 'STOPPED', me: null, qr: null, ...(aviso && { aviso }) });
     if (!rs.ok) return res.status(502).json({ error: `WAHA respondeu ${rs.status}.` });
     const sessaoDados = await rs.json();
 
@@ -115,9 +117,10 @@ export default async function handler(req: any, res: any) {
         if (j?.data) qr = `data:${j.mimetype || 'image/png'};base64,${j.data}`;
       }
     }
-    return res.status(200).json({ session: sessao, status: sessaoDados.status, me: sessaoDados.me ?? null, qr });
+    return res.status(200).json({ session: sessao, status: sessaoDados.status, me: sessaoDados.me ?? null, qr, ...(aviso && { aviso }) });
   } catch (e: any) {
     if (e instanceof ErroCifra) return res.status(500).json({ error: MENSAGEM_ERRO_CIFRA[e.codigo] });
+    if (e?.name === 'TimeoutError') return res.status(504).json({ error: 'O WAHA não respondeu em 25 s. Clique em Atualizar.' });
     console.error('[waha] falha:', e?.name);
     return res.status(502).json({ error: 'Não foi possível falar com o WAHA.' });
   }

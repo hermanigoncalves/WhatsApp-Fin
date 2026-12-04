@@ -59,7 +59,7 @@ export default function Administrador() {
   const [openaiCusto, setOpenaiCusto] = useState<{ total: number; moeda: string } | null>(null);
   const [openaiErro, setOpenaiErro] = useState<string | null>(null);
   const [erroLocal, setErroLocal] = useState<string | null>(null);
-  const [waha, setWaha] = useState<{ session?: string; status: string; me: { id?: string; pushName?: string } | null; qr: string | null } | null>(null);
+  const [waha, setWaha] = useState<{ session?: string; status: string; me: { id?: string; pushName?: string } | null; qr: string | null; aviso?: string } | null>(null);
   const [wahaErro, setWahaErro] = useState<string | null>(null);
   const [wahaCarregando, setWahaCarregando] = useState(false);
   const wahaRef = useRef(waha);
@@ -811,6 +811,7 @@ export default function Administrador() {
             {waha && (
               <div className="space-y-2">
                 <p className="text-lg font-bold text-slate-900 dark:text-white">{STATUS_WAHA[waha.status] ?? waha.status}</p>
+                {waha.aviso && <p role="status" className="text-sm text-amber-600 dark:text-amber-400">{waha.aviso}</p>}
                 {waha.me && <p className="text-sm text-slate-500">{waha.me.pushName ?? 'Conta'} ({waha.me.id?.replace(/@.*/, '')})</p>}
                 {waha.qr && (
                   <div>
