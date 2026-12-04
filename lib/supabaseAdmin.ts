@@ -225,25 +225,30 @@ export function criarDepsReenvio(db: SupabaseClient, appUrl: string) {
       return (await enviarLinkPeloN8n(db, a.email, undefined, redirectTo)).tipo;
     },
 
-    async reservarReenvio(assinaturaId: string, adminId: string, limite: Date): Promise<boolean> {
+    async reservarReenvio(assinaturaId: string, adminId: string, limite: Date): Promise<string | null> {
+      const reservaIso = new Date().toISOString();
       const { data, error } = await db
         .from('assinaturas')
-        .update({ convite_reenviado_por: adminId, convite_reenviado_em: new Date().toISOString() })
+        .update({ convite_reenviado_por: adminId, convite_reenviado_em: reservaIso })
         .eq('id', assinaturaId)
         .or(`convite_reenviado_em.is.null,convite_reenviado_em.lt.${limite.toISOString()}`)
         .select('id');
       if (error) throw new Error(erroSeguro('Falha ao reservar reenvio', error));
-      return (data ?? []).length > 0;
+      return (data ?? []).length > 0 ? reservaIso : null;
     },
 
     async liberarReenvio(
       assinaturaId: string,
+      adminId: string,
       anterior: { em: Date | null; por: string | null },
+      reservaIso: string,
     ): Promise<void> {
       const { error } = await db
         .from('assinaturas')
         .update({ convite_reenviado_em: anterior.em?.toISOString() ?? null, convite_reenviado_por: anterior.por })
-        .eq('id', assinaturaId);
+        .eq('id', assinaturaId)
+        .eq('convite_reenviado_em', reservaIso)
+        .eq('convite_reenviado_por', adminId);
       if (error) throw new Error(erroSeguro('Falha ao liberar reenvio', error));
     },
   };

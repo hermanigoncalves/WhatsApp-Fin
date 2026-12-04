@@ -43,9 +43,10 @@ export type ContextoReenvio = {
   papelDoUsuario(userId: string): Promise<string | null>;
   buscarAssinatura(id: string): Promise<AssinaturaReenvio | null>;
   enviarEmail(a: { id: string; email: string }): Promise<'convite' | 'redefinicao'>;
-  // Update condicional atomico: false quando outro reenvio ocorreu dentro do intervalo.
-  reservarReenvio(assinaturaId: string, adminId: string, limite: Date): Promise<boolean>;
-  liberarReenvio(assinaturaId: string, anterior: { em: Date | null; por: string | null }): Promise<void>;
+  // Update condicional atomico: devolve o ISO gravado, ou null se houve reenvio dentro do intervalo.
+  reservarReenvio(assinaturaId: string, adminId: string, limite: Date): Promise<string | null>;
+  // So restaura se o registro ainda for o da reserva (reservaIso + adminId).
+  liberarReenvio(assinaturaId: string, adminId: string, anterior: { em: Date | null; por: string | null }, reservaIso: string): Promise<void>;
   agora(): Date;
   toleranciaDias: number;
   intervaloMs: number;
@@ -99,7 +100,7 @@ export async function tratarReenvio(
     return { status: 400, corpo: { erro: 'requisição inválida' } };
   }
 
-  let etapa: 'buscar' | 'reservar' | 'enviar' | 'liberar' = 'buscar';
+  let etapa: 'buscar' | 'reservar' | 'enviar' = 'buscar';
   try {
     const assinatura = await ctx.buscarAssinatura(assinaturaId);
     if (!assinatura) return { status: 404, corpo: { erro: 'assinatura não encontrada' } };
@@ -109,7 +110,8 @@ export async function tratarReenvio(
 
     etapa = 'reservar';
     const limite = new Date(ctx.agora().getTime() - ctx.intervaloMs);
-    if (!(await ctx.reservarReenvio(assinatura.id, adminId, limite))) {
+    const reservaIso = await ctx.reservarReenvio(assinatura.id, adminId, limite);
+    if (!reservaIso) {
       return { status: 429, corpo: { erro: 'Convite reenviado há instantes. Aguarde 2 minutos.' } };
     }
 
@@ -119,8 +121,20 @@ export async function tratarReenvio(
       return { status: 200, corpo: { ok: true, tipo } };
     } catch (e) {
       ctx.log?.('error', { etapa, erro: e instanceof Error ? e.name : 'desconhecido' });
+      // Timeout e ambiguo: o n8n pode ter enviado; mantem a reserva para nao duplicar o e-mail.
+      if (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError')) {
+        return {
+          status: 500,
+          corpo: { erro: 'Não foi possível confirmar o envio. Aguarde 2 minutos antes de tentar de novo.' },
+        };
+      }
       try {
-        await ctx.liberarReenvio(assinatura.id, { em: assinatura.reenviadoEm, por: assinatura.reenviadoPor });
+        await ctx.liberarReenvio(
+          assinatura.id,
+          adminId,
+          { em: assinatura.reenviadoEm, por: assinatura.reenviadoPor },
+          reservaIso,
+        );
       } catch (e2) {
         ctx.log?.('error', { etapa: 'liberar', erro: e2 instanceof Error ? e2.name : 'desconhecido' });
       }

@@ -5,6 +5,7 @@ export type ResultadoReenvio =
   | { ok: true; tipo: 'convite' | 'redefinicao' }
   | { ok: false; motivo: string };
 
+const ENVIO_INCERTO = 'Não foi possível confirmar o envio. Aguarde 2 minutos antes de tentar de novo.';
 const GENERICA = 'Não foi possível reenviar o convite agora.';
 
 export function traduzirRespostaReenvio(status: number, corpo: unknown): ResultadoReenvio {
@@ -19,6 +20,7 @@ export function traduzirRespostaReenvio(status: number, corpo: unknown): Resulta
     const erro = obj.erro;
     return { ok: false, motivo: typeof erro === 'string' && erro.trim() ? erro : GENERICA };
   }
+  if (status === 500 && obj.erro === ENVIO_INCERTO) return { ok: false, motivo: ENVIO_INCERTO };
   if (status === 401) return { ok: false, motivo: 'Sessão expirada. Entre novamente.' };
   if (status === 403) return { ok: false, motivo: 'Você não tem permissão para esta ação.' };
   if (status === 404) return { ok: false, motivo: 'Assinatura não encontrada.' };

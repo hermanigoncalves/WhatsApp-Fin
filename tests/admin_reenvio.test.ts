@@ -40,6 +40,7 @@ test('decidirReenvio: Ativo sem dataVencimento', () => {
 });
 
 const EMAIL = 'cliente@exemplo.com';
+const RESERVA = '2026-11-16T12:00:00.000Z';
 const PREV_EM = new Date('2026-11-16T10:00:00Z');
 
 function montar(over: Record<string, unknown> = {}, reqOver: Record<string, unknown> = {}) {
@@ -48,7 +49,7 @@ function montar(over: Record<string, unknown> = {}, reqOver: Record<string, unkn
     papel: 0,
     buscar: 0,
     enviar: 0,
-    registrar: [] as any[][],
+    reservar: [] as any[][],
     liberar: [] as any[][],
     ordem: [] as string[],
     corpo: 0,
@@ -76,8 +77,8 @@ function montar(over: Record<string, unknown> = {}, reqOver: Record<string, unkn
     },
     reservarReenvio: async (...a: any[]) => {
       c.ordem.push('reservar');
-      c.registrar.push(a);
-      return true;
+      c.reservar.push(a);
+      return RESERVA;
     },
     liberarReenvio: async (...a: any[]) => {
       c.liberar.push(a);
@@ -187,7 +188,7 @@ test('409 para Cancelado, Inadimplente, Inativo e vencido; sem enviar e-mail', a
     const r = await tratarReenvio(req, ctx);
     assert.deepEqual(r, { status: 409, corpo: { erro: motivo } });
     assert.equal(c.enviar, 0);
-    assert.equal(c.registrar.length, 0);
+    assert.equal(c.reservar.length, 0);
   }
 });
 
@@ -196,11 +197,12 @@ test('200 com convite e com redefinicao; registra (assinaturaId, adminId)', asyn
     const { ctx, req, c } = montar({ enviarEmail: async () => tipo });
     const r = await tratarReenvio(req, ctx);
     assert.deepEqual(r, { status: 200, corpo: { ok: true, tipo } });
-    assert.deepEqual(c.registrar, [['a1', 'admin-1', new Date(AGORA.getTime() - 120000)]]);
+    assert.deepEqual(c.reservar, [['a1', 'admin-1', new Date(AGORA.getTime() - 120000)]]);
+    assert.equal(c.liberar.length, 0);
   }
 });
 
-test('500 generico quando enviarEmail lanca; nao registra; log sem PII', async () => {
+test('500 generico quando enviarEmail lanca; reserva e libera; log sem PII', async () => {
   const { ctx, req, c } = montar({
     enviarEmail: async () => {
       throw new TypeError(`smtp falhou para ${EMAIL}`);
@@ -231,7 +233,7 @@ test('500 quando reservarReenvio lanca, com etapa reservar, sem envio e sem PII'
 });
 
 test('429 quando reservarReenvio devolve false, sem enviar', async () => {
-  const { ctx, req, c } = montar({ reservarReenvio: async () => false });
+  const { ctx, req, c } = montar({ reservarReenvio: async () => null });
   const r = await tratarReenvio(req, ctx);
   assert.deepEqual(r, { status: 429, corpo: { erro: 'Convite reenviado há instantes. Aguarde 2 minutos.' } });
   assert.equal(c.enviar, 0);
@@ -241,7 +243,7 @@ test('reserva com limite = agora - intervalo, antes do envio', async () => {
   const { ctx, req, c } = montar();
   const r = await tratarReenvio(req, ctx);
   assert.equal(r.status, 200);
-  assert.deepEqual(c.registrar[0], ['a1', 'admin-1', new Date(AGORA.getTime() - 120000)]);
+  assert.deepEqual(c.reservar[0], ['a1', 'admin-1', new Date(AGORA.getTime() - 120000)]);
   assert.deepEqual(c.ordem, ['reservar', 'enviar']);
 });
 
@@ -253,7 +255,7 @@ test('envio falha: libera a reserva com o valor anterior e loga etapa enviar', a
   });
   const r = await tratarReenvio(req, ctx);
   assert.equal(r.status, 500);
-  assert.deepEqual(c.liberar, [['a1', { em: PREV_EM, por: 'admin-0' }]]);
+  assert.deepEqual(c.liberar, [['a1', 'admin-1', { em: PREV_EM, por: 'admin-0' }, RESERVA]]);
   assert.deepEqual(c.logs[0], ['error', { etapa: 'enviar', erro: 'Error' }]);
 });
 
@@ -269,4 +271,21 @@ test('envio e liberacao falham: 500 com log de liberar', async () => {
   const r = await tratarReenvio(req, ctx);
   assert.equal(r.status, 500);
   assert.deepEqual(c.logs.map((l) => l[1].etapa), ['enviar', 'liberar']);
+});
+
+test('timeout no envio: nao libera a reserva e pede para aguardar', async () => {
+  const { ctx, req, c } = montar({
+    enviarEmail: async () => {
+      const e = new Error('x');
+      e.name = 'TimeoutError';
+      throw e;
+    },
+  });
+  const r = await tratarReenvio(req, ctx);
+  assert.deepEqual(r, {
+    status: 500,
+    corpo: { erro: 'Não foi possível confirmar o envio. Aguarde 2 minutos antes de tentar de novo.' },
+  });
+  assert.equal(c.liberar.length, 0);
+  assert.deepEqual(c.logs[0], ['error', { etapa: 'enviar', erro: 'TimeoutError' }]);
 });

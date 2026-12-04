@@ -40,3 +40,9 @@ test('500 e outros -> generica, sem vazar texto do servidor', () => {
   assert.deepEqual(traduzirRespostaReenvio(500, { erro: 'falha ao reenviar' }), { ok: false, motivo: GENERICA });
   assert.deepEqual(traduzirRespostaReenvio(400, { erro: 'detalhe interno' }), { ok: false, motivo: GENERICA });
 });
+
+test('500 de envio incerto -> motivo do servidor; outro 500 -> generica', () => {
+  const m = 'Não foi possível confirmar o envio. Aguarde 2 minutos antes de tentar de novo.';
+  assert.deepEqual(traduzirRespostaReenvio(500, { erro: m }), { ok: false, motivo: m });
+  assert.deepEqual(traduzirRespostaReenvio(500, { erro: 'falha ao reenviar' }), { ok: false, motivo: GENERICA });
+});
