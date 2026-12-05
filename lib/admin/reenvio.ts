@@ -43,14 +43,11 @@ export type ContextoReenvio = {
   papelDoUsuario(userId: string): Promise<string | null>;
   buscarAssinatura(id: string): Promise<AssinaturaReenvio | null>;
   enviarEmail(a: { id: string; email: string }): Promise<'convite' | 'redefinicao'>;
-  // Update condicional atomico: devolve o ISO gravado, ou null se houve reenvio dentro do intervalo.
   reservarReenvio(assinaturaId: string, adminId: string, limite: Date): Promise<string | null>;
-  // So restaura se o registro ainda for o da reserva (reservaIso + adminId).
   liberarReenvio(assinaturaId: string, adminId: string, anterior: { em: Date | null; por: string | null }, reservaIso: string): Promise<void>;
   agora(): Date;
   toleranciaDias: number;
   intervaloMs: number;
-  // So recebe campos fixos, nunca PII, token, message ou stack.
   log?(nivel: 'warn' | 'error', dados: Record<string, string | undefined>): void;
 };
 

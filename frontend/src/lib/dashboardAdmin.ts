@@ -60,7 +60,6 @@ export function taxaCancelamento(c: { ativos: number; cancelados: number; inadim
 
 type UsoBruto = { servico: string; custo_usd?: number | null; custo_brl?: number | null; tokens_entrada?: number | null; tokens_saida?: number | null };
 
-/** Mesma regra da RPC resumo_admin_periodo: com custo_usd > 0 vale o dólar pela cotação; senão, o custo_brl gravado. */
 export function resumirUsoPorServico(usos: UsoBruto[], cotacao: number): Record<string, { custoUsd: number; custoBrl: number; tokens: number }> {
   const r: Record<string, { custoUsd: number; custoBrl: number; tokens: number }> = {};
   for (const u of usos) {
