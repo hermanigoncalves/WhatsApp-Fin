@@ -24,7 +24,7 @@ O fluxo principal do FINALZAP utiliza **WAHA (WhatsApp HTTP API)** para a camada
 ## 2. Configuração do Webhook no WAHA
 
 1. No n8n, a credencial de Header Auth **`Waha api`** (ID: `6zD5FMHPIMgyYzW4`, header **`X-Api-Key`**) guarda a API key do WAHA e é usada nas chamadas de saída. Crie uma credencial Header Auth separada, **`Waha webhook`** (header `X-Api-Key`, valor = `WAHA_WEBHOOK_SECRET`), e selecione-a **só** no nó de entrada `Mensagem no WhatsApp`. Não troque o valor de `Waha api`: isso derruba as respostas.
-   Ordem: (1) criar `Waha webhook` e trocar a credencial do nó de entrada, salvar e ativar o workflow; (2) gravar `WAHA_WEBHOOK_SECRET` no banco (`credenciais_servico`); (3) clicar em Conectar no painel admin. Enquanto o passo 1 não estiver feito, não defina `WAHA_WEBHOOK_SECRET`: o recebimento de mensagens para de funcionar.
+   Ordem: (1) criar `Waha webhook` e trocar a credencial do nó de entrada, salvar e ativar o workflow; (2) gravar `WAHA_WEBHOOK_SECRET` no banco (`credenciais_servico`); (3) clicar em Conectar no painel admin. Enquanto o passo 1 não estiver feito, não defina `WAHA_WEBHOOK_SECRET`: o recebimento de mensagens para de funcionar. Faça os passos 1 a 3 em sequência: entre o passo 1 e o 3, o WAHA ainda envia o header antigo e as mensagens recebidas são recusadas.
 2. A URL de produção do webhook no n8n é:
    ```
    https://meu-n8n.xiekee.easypanel.host/webhook/finalzap-waha

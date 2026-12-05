@@ -143,7 +143,7 @@ export default function Administrador() {
     try {
       const json = await chamarApi('/api/admin/credenciais');
       setCredenciais(json.credenciais ?? []);
-      if (typeof json.erro === 'string') setCredMsg(json.erro);
+      setCredMsg(typeof json.erro === 'string' ? json.erro : null);
     } catch (e) {
       setCredMsg(e instanceof Error && e.message !== 'Falha na consulta.' ? e.message : 'Não foi possível carregar as credenciais.');
     }
@@ -155,7 +155,7 @@ export default function Administrador() {
       const json = await chamarApi('/api/admin/credenciais', { method: 'PUT', body: JSON.stringify({ chave, valor }) });
       setCredenciais(json.credenciais ?? []);
       setCredValores((v) => ({ ...v, [chave]: '' }));
-      setCredMsg(typeof json.erro === 'string' ? json.erro : valor ? 'Credencial salva.' : 'Credencial removida.');
+      setCredMsg(`${valor ? 'Credencial salva.' : 'Credencial removida.'}${typeof json.erro === 'string' ? ` ${json.erro}` : ''}`);
       void carregarOpenai();
     } catch (e) {
       setCredMsg(e instanceof Error && e.message !== 'Falha na consulta.' ? e.message : 'Não foi possível salvar a credencial.');
@@ -785,7 +785,7 @@ export default function Administrador() {
                       type="password"
                       autoComplete="off"
                       aria-label={rotulo}
-                      placeholder={atual?.configurada ? `${rotulo} (configurada, termina em ${atual.final})` : rotulo}
+                      placeholder={atual?.configurada ? `${rotulo} (configurada, ${atual.final ? `termina em ${atual.final}` : 'ilegível'})` : rotulo}
                       value={valor}
                       onChange={(e) => setCredValores({ ...credValores, [chave]: e.target.value })}
                       className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-green-500 outline-none"

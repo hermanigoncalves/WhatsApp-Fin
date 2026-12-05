@@ -36,7 +36,7 @@ export default async function handler(req: any, res: any) {
         return { chave, configurada: !!valor, final: valor ? valor.slice(-4) : null };
       } catch (e) {
         if (!(e instanceof ErroCifra)) throw e;
-        erro ??= MENSAGEM_ERRO_CIFRA[e.codigo];
+        erro ??= `${chave}: ${MENSAGEM_ERRO_CIFRA[e.codigo]}`;
         return { chave, configurada: true, final: null };
       }
     });
