@@ -83,21 +83,29 @@ export default async function handler(req: any, res: any) {
 
       if (acao === 'start') {
         let urlBanco, segredoWebhook;
+        let leu = true;
         try {
           [urlBanco, segredoWebhook] = (
             await Promise.all([lerCredencial(supabase, 'WAHA_WEBHOOK_URL'), lerCredencial(supabase, 'WAHA_WEBHOOK_SECRET')])
           ).map((v) => v?.trim());
         } catch (e) {
-          if (e instanceof ErroCifra) throw e;
-          console.error('[waha] falha ao ler credenciais:', e instanceof Error ? e.name : typeof e);
-          return res.status(500).json({ error: 'Erro interno ao ler a configuração.' });
+          leu = false;
+          if (e instanceof ErroCifra) aviso = MENSAGEM_ERRO_CIFRA[e.codigo];
+          else {
+            console.error('[waha] falha ao ler credenciais:', e instanceof Error ? e.name : typeof e);
+            aviso = 'Sessão iniciada, mas não foi possível ler a configuração do webhook.';
+          }
         }
-        if (urlBanco && /^https:\/\/[^\s]+$/.test(urlBanco)) {
+        if (leu && !(urlBanco && /^https:\/\/[^\s]+$/.test(urlBanco))) {
+          aviso = 'Webhook não reconfigurado. Defina WAHA_WEBHOOK_URL (https) em credenciais_servico.';
+        } else if (leu) {
           if (!segredoWebhook) {
-            aviso = 'Webhook não reconfigurado. Defina WAHA_WEBHOOK_SECRET em credenciais_servico e clique em Conectar de novo.';
+            aviso = 'Webhook não reconfigurado. Defina WAHA_WEBHOOK_SECRET em credenciais_servico, crie no n8n uma credencial Header Auth separada (só para o nó de entrada) com o mesmo valor e clique em Conectar de novo.';
           } else {
             const atual = await waha(`/api/sessions/${sessaoPath}`);
-            if (atual.ok) {
+            if (!atual.ok) {
+              aviso = `Sessão iniciada, mas não foi possível ler a configuração atual no WAHA (HTTP ${atual.status}).`;
+            } else {
               const config = {
                 ...((await atual.json()).config ?? {}),
                 webhooks: [{ url: urlBanco, events: ['message'], customHeaders: [{ name: 'X-Api-Key', value: segredoWebhook }] }],

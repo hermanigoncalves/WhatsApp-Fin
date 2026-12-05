@@ -28,12 +28,19 @@ export default async function handler(req: any, res: any) {
     const { data, error } = await supabase.from('credenciais_servico').select('chave, valor');
     if (error) throw error;
     const salvas = new Map((data ?? []).map((l) => [l.chave as ChaveCredencial, l.valor as string]));
+    let erro: string | undefined;
     const credenciais = CHAVES_CREDENCIAL.map((chave) => {
       const bruto = salvas.get(chave) || process.env[chave];
-      const valor = bruto ? decifrarValor(bruto, segredo) : undefined;
-      return { chave, configurada: !!valor, final: valor ? valor.slice(-4) : null };
+      try {
+        const valor = bruto ? decifrarValor(bruto, segredo) : undefined;
+        return { chave, configurada: !!valor, final: valor ? valor.slice(-4) : null };
+      } catch (e) {
+        if (!(e instanceof ErroCifra)) throw e;
+        erro ??= MENSAGEM_ERRO_CIFRA[e.codigo];
+        return { chave, configurada: true, final: null };
+      }
     });
-    return res.status(200).json({ credenciais });
+    return res.status(200).json({ credenciais, ...(erro && { erro }) });
   } catch (e: any) {
     if (e instanceof ErroCifra) return res.status(500).json({ error: MENSAGEM_ERRO_CIFRA[e.codigo] });
     console.error('[credenciais] falha:', e?.name);

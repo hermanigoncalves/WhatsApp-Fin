@@ -44,3 +44,16 @@ test('credenciais do webhook só são lidas no ramo do start (polling não as l�
 test('o aviso do WAHA é preservado entre consultas sem ação', () => {
   assert.match(fonte(), /prev\?\.aviso/);
 });
+test('credencial ilegível não trava a lista e a mensagem da cifra chega à tela', () => {
+  const c = readFileSync('api/admin/credenciais.ts', 'utf8');
+  assert.match(c, /configurada: true, final: null/);
+  assert.match(c, /MENSAGEM_ERRO_CIFRA/);
+  assert.doesNotMatch(fonte(), /e\.message === 'Sessão expirada\.' \? 'Sessão expirada\.'/);
+  assert.match(fonte(), /typeof json\.erro === 'string'/);
+});
+test('start avisa quando o webhook não é reconfigurado', () => {
+  assert.match(waha(), /Defina WAHA_WEBHOOK_URL \(https\)/);
+  assert.match(waha(), /não foi possível ler a configuração atual no WAHA \(HTTP/);
+  assert.match(waha(), /Sessão iniciada, mas não foi possível ler a configuração do webhook\./);
+  assert.match(waha(), /crie no n8n uma credencial Header Auth separada/);
+});

@@ -141,9 +141,11 @@ export default function Administrador() {
 
   const carregarCredenciais = async () => {
     try {
-      setCredenciais((await chamarApi('/api/admin/credenciais')).credenciais ?? []);
+      const json = await chamarApi('/api/admin/credenciais');
+      setCredenciais(json.credenciais ?? []);
+      if (typeof json.erro === 'string') setCredMsg(json.erro);
     } catch (e) {
-      setCredMsg(e instanceof Error && e.message === 'Sessão expirada.' ? 'Sessão expirada.' : 'Não foi possível carregar as credenciais.');
+      setCredMsg(e instanceof Error && e.message !== 'Falha na consulta.' ? e.message : 'Não foi possível carregar as credenciais.');
     }
   };
 
@@ -153,10 +155,10 @@ export default function Administrador() {
       const json = await chamarApi('/api/admin/credenciais', { method: 'PUT', body: JSON.stringify({ chave, valor }) });
       setCredenciais(json.credenciais ?? []);
       setCredValores((v) => ({ ...v, [chave]: '' }));
-      setCredMsg(valor ? 'Credencial salva.' : 'Credencial removida.');
+      setCredMsg(typeof json.erro === 'string' ? json.erro : valor ? 'Credencial salva.' : 'Credencial removida.');
       void carregarOpenai();
     } catch (e) {
-      setCredMsg(e instanceof Error && e.message === 'Sessão expirada.' ? 'Sessão expirada.' : 'Não foi possível salvar a credencial.');
+      setCredMsg(e instanceof Error && e.message !== 'Falha na consulta.' ? e.message : 'Não foi possível salvar a credencial.');
     }
   };
 
