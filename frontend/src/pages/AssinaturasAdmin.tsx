@@ -3,13 +3,13 @@ import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useFinance } from '../hooks/useFinance';
-import type { TipoAssinatura, CustoFixo, UsoServico } from '../lib/financeService';
+import type { TipoAssinatura, CustoFixo, UsoServicoResumo } from '../lib/financeService';
 import { cadastrar_custo_fixo_recorrente, listar_todas_assinaturas, listar_todo_uso_servico, listar_todos_custos_fixos } from '../lib/financeService';
 import { Plus, Edit, Trash2, Save, Check, Mail } from 'lucide-react';
 import { traduzirRespostaReenvio } from '../lib/reenvio';
 import AdminDashboard from './AdminDashboard';
 import FiltroPeriodo from '../components/FiltroPeriodo';
-import { naFaixa, noPeriodo, periodoMesAtual, periodoValido, type Periodo } from '../lib/dashboardAdmin';
+import { buscarCotacaoDolar, COTACAO_PADRAO, naFaixa, noPeriodo, periodoMesAtual, periodoValido, resumirUsoPorServico, type Periodo } from '../lib/dashboardAdmin';
 import { diaSP, hojeISO } from '../lib/datas';
 
 const STATUS_CORES: Record<string, string> = {
@@ -52,7 +52,8 @@ export default function Administrador() {
   const [custoModalOpen, setCustoModalOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [custoEditId, setCustoEditId] = useState<string | null>(null);
-  const [usos, setUsos] = useState<UsoServico[]>([]);
+  const [usos, setUsos] = useState<UsoServicoResumo[]>([]);
+  const [cotacao, setCotacao] = useState<{ valor: number; em: Date | null; falhou: boolean }>({ valor: COTACAO_PADRAO, em: null, falhou: false });
   const [aoVivo, setAoVivo] = useState(false);
   const [credenciais, setCredenciais] = useState<{ chave: string; configurada: boolean; final: string | null }[]>([]);
   const [credValores, setCredValores] = useState<Record<string, string>>({});
@@ -103,7 +104,7 @@ export default function Administrador() {
       const [ass, custos, uso] = await Promise.all([
         listar_todas_assinaturas(),
         listar_todos_custos_fixos(),
-        periodoValido(periodoRef.current) ? listar_todo_uso_servico(inicio, fim) : Promise.resolve([] as UsoServico[]),
+        periodoValido(periodoRef.current) ? listar_todo_uso_servico(inicio, fim) : Promise.resolve([] as UsoServicoResumo[]),
       ]);
       if (minha !== geracao.current) return;
       setAssinaturas(ass);
@@ -187,6 +188,11 @@ export default function Administrador() {
     if (tab !== 'tokens') return;
     void carregarOpenai();
     void carregarCredenciais();
+    let ativo = true;
+    buscarCotacaoDolar()
+      .then((c) => ativo && setCotacao({ valor: c.valor, em: c.em, falhou: false }))
+      .catch(() => ativo && setCotacao({ valor: COTACAO_PADRAO, em: null, falhou: true }));
+    return () => { ativo = false; };
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps -- recarregar só ao trocar de aba
 
   const executar = async (acao: () => Promise<unknown>): Promise<boolean> => {
@@ -401,14 +407,7 @@ export default function Administrador() {
     naFaixa(a.data_inicio && diaSP(a.data_inicio), filtroAss.inicioDe, filtroAss.inicioAte)
     && naFaixa(a.data_vencimento && diaSP(a.data_vencimento), filtroAss.fimDe, filtroAss.fimAte));
   const custosPeriodo = custosFixos.filter((c) => noPeriodo(c.vencimento, periodo));
-  const resumoUso = usos
-    .reduce<Record<string, { custo: number; tokens: number }>>((acc, u) => {
-      const r = acc[u.servico] || { custo: 0, tokens: 0 };
-      r.custo += Number(u.custo_brl || 0);
-      r.tokens += Number(u.tokens_entrada || 0) + Number(u.tokens_saida || 0);
-      acc[u.servico] = r;
-      return acc;
-    }, {});
+  const resumoUso = resumirUsoPorServico(usos, cotacao.valor);
 
   return (
     <div className="space-y-8 animate-in fade-in zoom-in-95 duration-500 max-w-7xl mx-auto">
@@ -746,6 +745,11 @@ export default function Administrador() {
             <span className={`w-2 h-2 rounded-full ${aoVivo ? 'bg-green-500 animate-pulse' : 'bg-slate-400'}`} />
             {aoVivo ? 'Ao vivo: atualiza sozinho até 30 s após cada uso registrado' : 'Conectando ao tempo real...'}
           </div>
+          <p className={`text-xs ${cotacao.falhou ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500'}`}>
+            {cotacao.falhou
+              ? `Cotação do dólar indisponível agora: usando US$ 1 = ${formatar_moeda_brl(cotacao.valor)} (valor padrão).`
+              : `Cotação do dólar: US$ 1 = ${formatar_moeda_brl(cotacao.valor)}${cotacao.em ? ` (${cotacao.em.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})` : ''}`}
+          </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {Object.keys(resumoUso).length === 0 ? (
               <Card><CardContent className="p-6 text-sm text-slate-500">Sem uso registrado no período.</CardContent></Card>
@@ -754,7 +758,8 @@ export default function Administrador() {
                 <Card key={servico}>
                   <CardContent className="p-6">
                     <p className="text-sm text-slate-500 mb-1 capitalize">{servico} (período)</p>
-                    <p className="text-2xl font-bold text-slate-900 dark:text-white">{formatar_moeda_brl(r.custo)}</p>
+                    <p className="text-2xl font-bold text-slate-900 dark:text-white">{formatar_moeda_brl(r.custoBrl)}</p>
+                    <p className="text-xs text-slate-400 mt-1">US$ {r.custoUsd.toFixed(2)}</p>
                     <p className="text-xs text-slate-400 mt-1">{r.tokens.toLocaleString('pt-BR')} tokens</p>
                   </CardContent>
                 </Card>

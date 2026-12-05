@@ -749,9 +749,11 @@ export async function listar_uso_servico(
   return (data || []) as UsoServico[];
 }
 
-export async function listar_todo_uso_servico(inicio: string, fim: string): Promise<UsoServico[]> {
+export type UsoServicoResumo = Pick<UsoServico, 'servico' | 'custo_usd' | 'custo_brl' | 'tokens_entrada' | 'tokens_saida' | 'data' | 'id'>;
+
+export async function listar_todo_uso_servico(inicio: string, fim: string): Promise<UsoServicoResumo[]> {
   // shortcut: soma no navegador; trocar por RPC de agregação se o período passar de ~20 mil linhas.
-  return lerTodasPaginas<UsoServico>((de, ate) =>
+  return lerTodasPaginas<UsoServicoResumo>((de, ate) =>
     supabase
       .from('uso_servico')
       .select('servico, custo_usd, custo_brl, tokens_entrada, tokens_saida, data, id')
@@ -760,7 +762,7 @@ export async function listar_todo_uso_servico(inicio: string, fim: string): Prom
       .order('data', { ascending: false })
       .order('id')
       .range(de, ate)
-      .returns<UsoServico[]>()
+      .returns<UsoServicoResumo[]>()
   );
 }
 

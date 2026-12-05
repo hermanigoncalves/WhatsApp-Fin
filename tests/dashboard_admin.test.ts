@@ -59,3 +59,17 @@ test('taxaCancelamento: cancelados sobre todos os status', async () => {
   assert.deepEqual(taxaCancelamento({ ativos: 70, cancelados: 10, inadimplentes: 15, inativos: 5 }), { taxa: 10, base: 100 });
   assert.deepEqual(taxaCancelamento({ ativos: 0, cancelados: 0, inadimplentes: 0, inativos: 0 }), { taxa: 0, base: 0 });
 });
+
+test('resumirUsoPorServico: mesma regra da RPC (USD pela cotação; só BRL quando não há USD)', async () => {
+  const { resumirUsoPorServico, calcularMes } = await import('../frontend/src/lib/dashboardAdmin.ts');
+  const usos = [
+    { servico: 'openai', custo_usd: 2, custo_brl: 11, tokens_entrada: 100, tokens_saida: 50 },
+    { servico: 'openai', custo_usd: 0, custo_brl: 3, tokens_entrada: 10, tokens_saida: 0 },
+    { servico: 'whatsapp', custo_usd: null, custo_brl: null, tokens_entrada: null, tokens_saida: null },
+  ];
+  const r = resumirUsoPorServico(usos, 5);
+  assert.deepEqual(r.openai, { custoUsd: 2, custoBrl: 13, tokens: 160 }); // 2×5 + 3; o 11 gravado é ignorado
+  assert.deepEqual(r.whatsapp, { custoUsd: 0, custoBrl: 0, tokens: 0 });
+  const mes = calcularMes({ entradas: 0, qtd_entradas: 0, taxas_hotmart: 0, custos_fixos: 0, custo_servicos_usd: 2, custo_servicos_brl: 3 }, 5);
+  assert.equal(mes.servicosBrl, r.openai.custoBrl + r.whatsapp.custoBrl);
+});

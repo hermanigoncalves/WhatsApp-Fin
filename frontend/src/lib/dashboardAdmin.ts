@@ -57,3 +57,18 @@ export function taxaCancelamento(c: { ativos: number; cancelados: number; inadim
   const base = c.ativos + c.cancelados + c.inadimplentes + c.inativos;
   return { taxa: base > 0 ? (c.cancelados / base) * 100 : 0, base };
 }
+
+type UsoBruto = { servico: string; custo_usd?: number | null; custo_brl?: number | null; tokens_entrada?: number | null; tokens_saida?: number | null };
+
+/** Mesma regra da RPC resumo_admin_periodo: com custo_usd > 0 vale o dólar pela cotação; senão, o custo_brl gravado. */
+export function resumirUsoPorServico(usos: UsoBruto[], cotacao: number): Record<string, { custoUsd: number; custoBrl: number; tokens: number }> {
+  const r: Record<string, { custoUsd: number; custoBrl: number; tokens: number }> = {};
+  for (const u of usos) {
+    const x = (r[u.servico] ||= { custoUsd: 0, custoBrl: 0, tokens: 0 });
+    const usd = Number(u.custo_usd || 0);
+    if (usd > 0) { x.custoUsd += usd; x.custoBrl += usd * cotacao; } else x.custoBrl += Number(u.custo_brl || 0);
+    x.tokens += Number(u.tokens_entrada || 0) + Number(u.tokens_saida || 0);
+  }
+  for (const x of Object.values(r)) { x.custoUsd = centavos(x.custoUsd); x.custoBrl = centavos(x.custoBrl); }
+  return r;
+}
