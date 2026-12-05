@@ -14,7 +14,7 @@ export async function validateJwtAuth(req: any): Promise<AuthResult> {
   const authHeader = req.headers?.authorization || req.headers?.Authorization;
 
   // Modo seguro de desenvolvimento local (somente se explicitamente ativado para testes)
-  if (process.env.NODE_ENV === 'development' && process.env.ALLOW_DEV_MOCK_AUTH === 'true') {
+  if (process.env.NODE_ENV === 'development' && process.env.ALLOW_DEV_MOCK_AUTH === 'true' && !process.env.VERCEL) {
     const mockUserId = req.headers['x-mock-user-id'] || '00000000-0000-0000-0000-000000000001';
     return {
       user: { id: mockUserId, email: 'dev@local.test' },
