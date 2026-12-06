@@ -69,7 +69,7 @@
         176
       ],
       "parameters": {
-        "jsCode": "const wh = $input.first().json;\nconst body = wh.body ?? {};\nconst p = body.payload ?? {};\nconst session = String(body.session || 'FinalZap');\nconst chatId = String(p.from ?? '');\nconst alt = String(p._data?.Info?.SenderAlt || p._data?.key?.remoteJidAlt || p._data?.key?.senderPn || '');\nconst from = chatId.endsWith('@lid') ? alt : chatId;\nconst rawDigits = from.replace(/[:@].*/, '').replace(/\\D/g, '').replace(/^0+/, '');\nlet d = rawDigits;\nif (!d.startsWith('55') || (d.length !== 12 && d.length !== 13)) return [];\nif (d.length === 12 && /[6-9]/.test(d[4])) d = d.slice(0, 4) + '9' + d.slice(4);\nconst sem9 = (d.length === 13 && d[4] === '9') ? d.slice(0, 4) + d.slice(5) : d;\nconst replyChatId = rawDigits + '@c.us';\nconst mime = String(p.media?.mimetype ?? '');\nconst mediaType = String(p._data?.Info?.MediaType ?? '');\nlet midia = null;\nif (p.media?.url) { try { midia = new URL(p.media.url, 'https://meu-waha.xiekee.easypanel.host'); } catch { midia = null; } }\nconst ehAudio = mime.startsWith('audio/') || mediaType === 'audio' || mediaType === 'ptt';\nconst textoLimpo = typeof p.body === 'string' ? p.body.trim() : '';\nconst tipo = p.hasMedia ? (ehAudio && midia ? 'audio' : 'outro') : (textoLimpo ? 'text' : 'outro');\nconst sp = DateTime.now().setZone('America/Sao_Paulo');\nreturn [{ json: {\n  telefone: d,\n  telefone_alt: sem9,\n  wa_id: from,\n  chat_id: replyChatId,\n  raw_chat_id: chatId,\n  session,\n  message_id: p.id,\n  tipo,\n  texto: tipo === 'text' ? textoLimpo : '',\n  audio_url: tipo === 'audio' && midia ? 'https://meu-waha.xiekee.easypanel.host' + midia.pathname + midia.search : null,\n  hoje: sp.toFormat('yyyy-MM-dd'),\n  mes: sp.toFormat('yyyy-MM'),\n  agora_sp: sp.toFormat(\"yyyy-MM-dd'T'HH:mm:ssZZ\"),\n  dia_semana: sp.setLocale('pt-BR').toFormat('cccc'),\n} }];"
+        "jsCode": "const wh = $input.first().json;\nconst body = wh.body ?? {};\nconst p = body.payload ?? {};\nconst session = String(body.session || 'FinalZap');\nconst chatId = String(p.from ?? '');\nconst alt = String(p._data?.Info?.SenderAlt || p._data?.key?.remoteJidAlt || p._data?.key?.senderPn || '');\nconst from = chatId.endsWith('@lid') ? alt : chatId;\nconst rawDigits = from.replace(/[:@].*/, '').replace(/\\D/g, '').replace(/^0+/, '');\nlet d = rawDigits;\nif (!d.startsWith('55') || (d.length !== 12 && d.length !== 13)) return [];\nif (d.length === 12 && /[6-9]/.test(d[4])) d = d.slice(0, 4) + '9' + d.slice(4);\nconst sem9 = (d.length === 13 && d[4] === '9') ? d.slice(0, 4) + d.slice(5) : d;\nconst replyChatId = rawDigits + '@c.us';\nconst mime = String(p.media?.mimetype ?? '');\nconst mediaType = String(p._data?.Info?.MediaType ?? '');\nlet midia = null;\nif (p.media?.url) { try { midia = new URL(p.media.url, 'https://finalzap-waha.w2n09k.easypanel.host'); } catch { midia = null; } }\nconst ehAudio = mime.startsWith('audio/') || mediaType === 'audio' || mediaType === 'ptt';\nconst textoLimpo = typeof p.body === 'string' ? p.body.trim() : '';\nconst tipo = p.hasMedia ? (ehAudio && midia ? 'audio' : 'outro') : (textoLimpo ? 'text' : 'outro');\nconst sp = DateTime.now().setZone('America/Sao_Paulo');\nreturn [{ json: {\n  telefone: d,\n  telefone_alt: sem9,\n  wa_id: from,\n  chat_id: replyChatId,\n  raw_chat_id: chatId,\n  session,\n  message_id: p.id,\n  tipo,\n  texto: tipo === 'text' ? textoLimpo : '',\n  audio_url: tipo === 'audio' && midia ? 'https://finalzap-waha.w2n09k.easypanel.host' + midia.pathname + midia.search : null,\n  hoje: sp.toFormat('yyyy-MM-dd'),\n  mes: sp.toFormat('yyyy-MM'),\n  agora_sp: sp.toFormat(\"yyyy-MM-dd'T'HH:mm:ssZZ\"),\n  dia_semana: sp.setLocale('pt-BR').toFormat('cccc'),\n} }];"
       }
     },
     {
@@ -150,7 +150,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "https://meu-waha.xiekee.easypanel.host/api/sendText",
+        "url": "https://finalzap-waha.w2n09k.easypanel.host/api/sendText",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -1040,7 +1040,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "https://meu-waha.xiekee.easypanel.host/api/sendText",
+        "url": "https://finalzap-waha.w2n09k.easypanel.host/api/sendText",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -1134,7 +1134,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "https://meu-waha.xiekee.easypanel.host/api/sendText",
+        "url": "https://finalzap-waha.w2n09k.easypanel.host/api/sendText",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -1166,7 +1166,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "https://meu-waha.xiekee.easypanel.host/api/sendText",
+        "url": "https://finalzap-waha.w2n09k.easypanel.host/api/sendText",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -1198,7 +1198,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "https://meu-waha.xiekee.easypanel.host/api/sendText",
+        "url": "https://finalzap-waha.w2n09k.easypanel.host/api/sendText",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,

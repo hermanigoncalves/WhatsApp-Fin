@@ -132,7 +132,7 @@ describe('🔒 Segurança WAHA, n8n e sanitização de payload Hotmart', () => {
     assert.strictEqual(gowsLid[0].json.tipo, 'audio');
     assert.strictEqual(
       gowsLid[0].json.audio_url,
-      'https://meu-waha.xiekee.easypanel.host/api/files/FinalZap/AUDIO1.oga?token=abc',
+      'https://finalzap-waha.w2n09k.easypanel.host/api/files/FinalZap/AUDIO1.oga?token=abc',
     );
 
     // @s.whatsapp.net direto e áudio sem media.url nunca entra como tipo 'audio'

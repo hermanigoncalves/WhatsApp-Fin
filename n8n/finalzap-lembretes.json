@@ -183,7 +183,7 @@
       ],
       "parameters": {
         "method": "GET",
-        "url": "https://meu-waha.xiekee.easypanel.host/api/contacts/check-exists",
+        "url": "https://finalzap-waha.w2n09k.easypanel.host/api/contacts/check-exists",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
@@ -260,7 +260,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "https://meu-waha.xiekee.easypanel.host/api/sendText",
+        "url": "https://finalzap-waha.w2n09k.easypanel.host/api/sendText",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -478,7 +478,7 @@
       ],
       "parameters": {
         "method": "GET",
-        "url": "https://meu-waha.xiekee.easypanel.host/api/contacts/check-exists",
+        "url": "https://finalzap-waha.w2n09k.easypanel.host/api/contacts/check-exists",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
@@ -555,7 +555,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "https://meu-waha.xiekee.easypanel.host/api/sendText",
+        "url": "https://finalzap-waha.w2n09k.easypanel.host/api/sendText",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,

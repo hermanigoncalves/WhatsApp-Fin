@@ -12,7 +12,7 @@ O fluxo principal do FINALZAP utiliza **WAHA (WhatsApp HTTP API)** para a camada
 | Componente | API Utilizada | Como funciona |
 | :--- | :--- | :--- |
 | **WhatsApp (Gatilho)** | Webhook n8n (`finalzap-waha`) | Recebe eventos `message` disparados pelo WAHA, autenticado via Header Auth (`X-Api-Key`) |
-| **WhatsApp (Envio)** | WAHA HTTP API | `POST https://meu-waha.xiekee.easypanel.host/api/sendText` |
+| **WhatsApp (Envio)** | WAHA HTTP API | `POST https://finalzap-waha.w2n09k.easypanel.host/api/sendText` |
 | **WhatsApp (Áudio)** | WAHA Media Download | `GET` na URL do arquivo com header `X-Api-Key` |
 | **Banco de Dados** | Supabase REST / Nós nativos | Tabelas `perfis`, `assinaturas`, `movimentacoes`, etc. |
 | **IA / LLM & Transcrição** | OpenAI API | GPT-4o / GPT-4o-mini (LangChain) + Whisper (áudio) |
