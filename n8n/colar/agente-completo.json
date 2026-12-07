@@ -646,7 +646,7 @@
       "parameters": {
         "descriptionType": "manual",
         "toolDescription": "Cadastra uma receita ou despesa recorrente (salário, aluguel, internet, assinaturas) em reais. Retorna a linha criada quando salvou. O telefone é automático.",
-        "tableId": "lancamentos_recorrentes",
+        "tableId": "vw_recorrentes_whatsapp",
         "fieldsUi": {
           "fieldValues": [
             {

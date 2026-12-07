@@ -616,7 +616,7 @@
       "parameters": {
         "descriptionType": "manual",
         "toolDescription": "Cadastra um lançamento recorrente em reais. tipo=receita é dinheiro que ENTRA para o cliente (salário, pensão, renda extra). tipo=despesa é dinheiro que SAI (aluguel que ele paga, luz, água, internet, escola, cartão, assinaturas, financiamentos). Na fase de contas fixas do cadastro inicial, use sempre despesa. Retorna a linha criada quando salvou. O telefone é automático. Informe só o dia do mês (dia_mes); o sistema calcula as datas. Ganho fixo é lançado como receita no dia; conta fixa vira uma conta a pagar pendente no dia do vencimento. Se o dia deste mês já passou, o lançamento deste mês é feito na hora.",
-        "tableId": "lancamentos_recorrentes",
+        "tableId": "vw_recorrentes_whatsapp",
         "fieldsUi": {
           "fieldValues": [
             {

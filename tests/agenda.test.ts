@@ -52,6 +52,7 @@ const cadeia = [
   '20261125000003_waha_webhook_url_banco.sql',
   '20261128000001_realtime_usuario.sql',
   '20261203000001_compromissos_sem_termino.sql',
+  '20261207000001_compromissos_conflito_definitivo.sql',
 ];
 
 function alcancaveis(connections: Record<string, { main?: Array<Array<{ node: string }>> }>, origem: string): Set<string> {
@@ -187,10 +188,14 @@ describe('Regras puras e fluxos n8n da Agenda', () => {
     );
   });
 
-  it('[R-006] remarcar e cancelar exigem id, filtro do próprio telefone e status agendado', () => {
+  it('[R-006] remarcar e cancelar exigem id, filtro do próprio telefone, status agendado, fuso -03:00 e bloqueio de permitir_conflito', () => {
+    const mainWf = lerJson('n8n/finalzap-supabase.json');
     const agendaWf = lerJson('n8n/finalzap-agente-agenda.json');
     const agente = agendaWf.nodes.find((n: { name: string }) => n.name === 'Agente de Agenda');
     assert.match(agente.parameters.options.systemMessage, /consultar_compromissos/);
+
+    const gerenciarAgenda = mainWf.nodes.find((n: { name: string }) => n.name === 'gerenciar_agenda');
+    assert.equal(gerenciarAgenda.parameters.workflowInputs.value.confirmar_conflito, '={{ false }}');
 
     for (const nome of ['remarcar_compromisso', 'cancelar_compromisso']) {
       const no = agendaWf.nodes.find((n: { name: string }) => n.name === nome);
@@ -200,6 +205,17 @@ describe('Regras puras e fluxos n8n da Agenda', () => {
       assert.match(filtro, /encodeURIComponent/, nome);
       assert.match(filtro, /telefone=in\.\(/, nome);
       assert.match(filtro, /status=eq\.agendado/, nome);
+    }
+
+    for (const nome of ['agendar_compromisso', 'remarcar_compromisso']) {
+      const no = agendaWf.nodes.find((n: { name: string }) => n.name === nome);
+      const campos = no.parameters.fieldsUi.fieldValues as Array<{ fieldId: string; fieldValue: string }>;
+      const permitir = campos.find((f) => f.fieldId === 'permitir_conflito');
+      const inicio = campos.find((f) => f.fieldId === 'inicio');
+      const fim = campos.find((f) => f.fieldId === 'fim');
+      assert.equal(permitir?.fieldValue, '={{ false }}', nome);
+      assert.match(inicio?.fieldValue ?? '', /-03:00/, nome);
+      assert.match(fim?.fieldValue ?? '', /-03:00/, nome);
     }
   });
 
@@ -273,7 +289,7 @@ describe('Banco de dados e RLS de compromissos (PGlite)', { skip: !PGliteCtor &&
     await db.exec('reset role');
   });
 
-  it('[R-004] [R-005] banco bloqueia fim <= inicio e conflito de horário, mas permite adjacente, própria remarcação e confirmação explícita', async () => {
+  it('[R-004] [R-005] banco bloqueia fim <= inicio e conflito (inclusive com permitir_conflito=true sem autorização), aceita adjacente e exceção controlada no banco', async () => {
     await db.exec('reset role');
     await assert.rejects(
       () => db.exec(`insert into public.compromissos(telefone, titulo, inicio, fim) values ('${T_A_13}', 'Inválido', '2026-12-10T15:00:00-03:00', '2026-12-10T15:00:00-03:00')`),
@@ -290,7 +306,35 @@ describe('Banco de dados e RLS de compromissos (PGlite)', { skip: !PGliteCtor &&
     const dentista = (await q<{ id: string }>(`select id from public.compromissos where titulo='Dentista'`))[0]!;
     await db.exec(`update public.compromissos set inicio='2026-12-10T14:15:00-03:00', fim='2026-12-10T14:45:00-03:00' where id='${dentista.id}'`);
 
-    await db.exec(`insert into public.compromissos(telefone, titulo, inicio, fim, permitir_conflito) values ('${T_A_13}', 'Confirmado', '2026-12-10T14:20:00-03:00', '2026-12-10T14:50:00-03:00', true)`);
+    const adjAntes = (await q<{ inicio: string; fim: string }>(`select inicio::text, fim::text from public.compromissos where titulo='Adjacente'`))[0]!;
+    await assert.rejects(
+      () => db.exec(`update public.compromissos set inicio='2026-12-10T14:15:00-03:00', fim='2026-12-10T15:15:00-03:00', permitir_conflito=false where titulo='Adjacente'`),
+      /CONFLITO_HORARIO/,
+    );
+    const adjDepois = (await q<{ inicio: string; fim: string }>(`select inicio::text, fim::text from public.compromissos where titulo='Adjacente'`))[0]!;
+    assert.deepEqual(adjDepois, adjAntes);
+
+    // Mesmo enviando permitir_conflito=true, authenticated e service_role não conseguem furar o bloqueio
+    await assert.rejects(
+      () => db.exec(`insert into public.compromissos(telefone, titulo, inicio, fim, permitir_conflito) values ('${T_A_13}', 'Bypass Negado', '2026-12-10T14:20:00-03:00', '2026-12-10T14:50:00-03:00', true)`),
+      /CONFLITO_HORARIO/,
+    );
+
+    await db.exec(`set role service_role`);
+    await assert.rejects(
+      () => db.exec(`insert into public.compromissos(telefone, titulo, inicio, fim, permitir_conflito) values ('${T_A_13}', 'Bypass Service Negado', '2026-12-10T14:20:00-03:00', '2026-12-10T14:50:00-03:00', true)`),
+      /CONFLITO_HORARIO/,
+    );
+    await db.exec('reset role');
+
+    // Somente com autorização controlada no banco (GUC + role privilegiada) a exceção é aceita
+    await db.exec(`
+      begin;
+      set local app.autorizar_conflito_agenda = 'AUTORIZADO';
+      insert into public.compromissos(telefone, titulo, inicio, fim, permitir_conflito)
+      values ('${T_A_13}', 'Confirmado', '2026-12-10T14:20:00-03:00', '2026-12-10T14:50:00-03:00', true);
+      commit;
+    `);
     await db.exec(`update public.compromissos set status='cancelado' where titulo='Confirmado'`);
   });
 
@@ -355,5 +399,124 @@ describe('Banco de dados e RLS de compromissos (PGlite)', { skip: !PGliteCtor &&
       await db.exec('reset role');
       await db.exec(`update public.assinaturas set status='Ativo' where telefone='${T_A_13}'`);
     }
+  });
+
+  it('[R-004] [R-005] [R-006] executa os 10 cenários obrigatórios de conflito, reagendamento, fuso e concorrência', async () => {
+    await db.exec('reset role');
+    const TEL_CASE = '5511977776959';
+    const TEL_CASE_12 = '551177776959';
+    const TEL_OUTRO = '5511966661700';
+
+    // Setup dos casos em 08/12/2026: Juliana 16:00-17:00 e Paula 17:00-18:00
+    const juliana = (await q<{ id: string }>(`
+      insert into public.compromissos(telefone, titulo, inicio, fim, fonte)
+      values ('${TEL_CASE}', 'Escova para Juliana', '2026-12-08T16:00:00-03:00', '2026-12-08T17:00:00-03:00', 'whatsapp')
+      returning id
+    `))[0]!;
+    const paula = (await q<{ id: string }>(`
+      insert into public.compromissos(telefone, titulo, inicio, fim, fonte)
+      values ('${TEL_CASE}', 'Fazer as unhas para Paula', '2026-12-08T17:00:00-03:00', '2026-12-08T18:00:00-03:00', 'whatsapp')
+      returning id
+    `))[0]!;
+
+    // TESTE 3: Remarcar Paula para o mesmo horário 17:00-18:00 não gera auto-conflito
+    const t3 = await q<{ inicio: string; fim: string }>(`
+      update public.compromissos
+         set inicio = '2026-12-08T17:00:00-03:00', fim = '2026-12-08T18:00:00-03:00'
+       where id = '${paula.id}'
+      returning inicio::text, fim::text
+    `);
+    assert.equal(t3.length, 1);
+
+    // TESTE 2: Remarcar Paula para 16:30-17:30 deve ser BLOQUEADO (conflita com Juliana 16:00-17:00) e preservar Paula
+    await assert.rejects(
+      () => db.exec(`
+        update public.compromissos
+           set inicio = '2026-12-08T16:30:00-03:00', fim = '2026-12-08T17:30:00-03:00'
+         where id = '${paula.id}'
+      `),
+      /CONFLITO_HORARIO.*Escova para Juliana/,
+    );
+    const paulaPosErro = (await q<{ ini_sp: string; fim_sp: string }>(`
+      select to_char(timezone('America/Sao_Paulo', inicio), 'HH24:MI') as ini_sp,
+             to_char(timezone('America/Sao_Paulo', fim), 'HH24:MI') as fim_sp
+        from public.compromissos where id = '${paula.id}'
+    `))[0]!;
+    assert.deepEqual(paulaPosErro, { ini_sp: '17:00', fim_sp: '18:00' });
+
+    // TESTE 1: Remarcar Paula de 17:00-18:00 para 18:30-19:30 deve ser PERMITIDO
+    const t1 = await q<{ ini_sp: string; fim_sp: string }>(`
+      update public.compromissos
+         set inicio = '2026-12-08T18:30:00-03:00', fim = '2026-12-08T19:30:00-03:00'
+       where id = '${paula.id}'
+      returning to_char(timezone('America/Sao_Paulo', inicio), 'HH24:MI') as ini_sp,
+                to_char(timezone('America/Sao_Paulo', fim), 'HH24:MI') as fim_sp
+    `);
+    assert.deepEqual(t1[0], { ini_sp: '18:30', fim_sp: '19:30' });
+
+    // TESTE 10: Atualizar compromisso sem alterar horário não gera conflito consigo mesmo
+    const t10 = await q<{ local: string }>(`
+      update public.compromissos
+         set local = 'Salão Centro'
+       where id = '${juliana.id}'
+      returning local
+    `);
+    assert.equal(t10[0]?.local, 'Salão Centro');
+
+    // TESTE 4 e 5: 14:00-15:00 + adjacente 15:00-16:00 (permitido) + sobreposto 14:30-15:30 (bloqueado)
+    await db.exec(`
+      insert into public.compromissos(telefone, titulo, inicio, fim)
+      values ('${TEL_CASE}', 'Base 14h', '2026-12-09T14:00:00-03:00', '2026-12-09T15:00:00-03:00');
+      insert into public.compromissos(telefone, titulo, inicio, fim)
+      values ('${TEL_CASE}', 'Adjacente 15h', '2026-12-09T15:00:00-03:00', '2026-12-09T16:00:00-03:00');
+    `);
+    await assert.rejects(
+      () => db.exec(`
+        insert into public.compromissos(telefone, titulo, inicio, fim)
+        values ('${TEL_CASE}', 'Sobreposto 14h30', '2026-12-09T14:30:00-03:00', '2026-12-09T15:30:00-03:00')
+      `),
+      /CONFLITO_HORARIO.*Base 14h/,
+    );
+
+    // TESTE 6: Compromisso cancelado (e concluído) 14:00-15:00 não bloqueia novo 14:30-15:30
+    await db.exec(`
+      insert into public.compromissos(telefone, titulo, inicio, fim, status)
+      values
+        ('${TEL_CASE}', 'Cancelado 14h', '2026-12-10T14:00:00-03:00', '2026-12-10T15:00:00-03:00', 'cancelado'),
+        ('${TEL_CASE}', 'Concluido 14h', '2026-12-10T14:00:00-03:00', '2026-12-10T15:00:00-03:00', 'concluido');
+      insert into public.compromissos(telefone, titulo, inicio, fim)
+      values ('${TEL_CASE}', 'Livre 14h30', '2026-12-10T14:30:00-03:00', '2026-12-10T15:30:00-03:00');
+    `);
+
+    // TESTE 7: Compromisso sem término às 14:00 (14:00-14:01) permite 14:01 e bloqueia 14:00 sem expor 14:01
+    await db.exec(`
+      insert into public.compromissos(telefone, titulo, inicio, fim)
+      values
+        ('${TEL_CASE}', 'Sem Termino 14h', '2026-12-11T14:00:00-03:00', '2026-12-11T14:01:00-03:00'),
+        ('${TEL_CASE}', 'Logo Depois 14h01', '2026-12-11T14:01:00-03:00', '2026-12-11T14:02:00-03:00');
+    `);
+    await assert.rejects(
+      () => db.exec(`
+        insert into public.compromissos(telefone, titulo, inicio, fim)
+        values ('${TEL_CASE}', 'Choque 14h', '2026-12-11T14:00:00-03:00', '2026-12-11T14:01:00-03:00')
+      `),
+      (err: Error) => /CONFLITO_HORARIO.*Sem Termino 14h/.test(err.message) && !/14:01/.test(err.message),
+    );
+
+    // TESTE 8: Dois usuários diferentes no mesmo horário não se bloqueiam
+    await db.exec(`
+      insert into public.compromissos(telefone, titulo, inicio, fim)
+      values ('${TEL_OUTRO}', 'Outro Usuario 16h', '2026-12-08T16:00:00-03:00', '2026-12-08T17:00:00-03:00')
+    `);
+
+    // TESTE 9: Duas tentativas para o mesmo horário/usuário (mesmo com telefone 12 vs 13 dígitos) — apenas uma conclui
+    const r9 = await Promise.allSettled([
+      db.exec(`insert into public.compromissos(telefone, titulo, inicio, fim) values ('${TEL_CASE}', 'Corrida A', '2026-12-12T10:00:00-03:00', '2026-12-12T11:00:00-03:00')`),
+      db.exec(`insert into public.compromissos(telefone, titulo, inicio, fim) values ('${TEL_CASE_12}', 'Corrida B', '2026-12-12T10:00:00-03:00', '2026-12-12T11:00:00-03:00')`),
+    ]);
+    assert.equal(r9.filter((x) => x.status === 'fulfilled').length, 1);
+    assert.equal(r9.filter((x) => x.status === 'rejected').length, 1);
+    const totalCorrida = (await q<{ n: number }>(`select count(*)::int as n from public.compromissos where telefone='${TEL_CASE}' and inicio='2026-12-12T10:00:00-03:00'`))[0]!;
+    assert.equal(totalCorrida.n, 1);
   });
 });

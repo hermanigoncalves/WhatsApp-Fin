@@ -24,9 +24,9 @@ O `Assistente FINALZAP` mantém `registrar_movimentacao` e `gerenciar_agenda` no
 
 Horários são tratados em `America/Sao_Paulo` (`-03:00`) sem virada de data por UTC após 21h. O término só é gravado quando o usuário informa o horário de término ou a duração; ninguém pergunta nem deduz. Sem término, o `fim` gravado é `inicio + 1 minuto` (o banco exige `fim > inicio`) e só o início é mostrado. Data sem hora exige pergunta antes de gravar.
 
-### R-005 Conflito de horário bloqueia por padrão e exige confirmação explícita
+### R-005 Conflito de horário bloqueia obrigatoriamente no banco
 
-Sobreposição (`inicio < outro.fim` e `fim > outro.inicio`) entre compromissos com `status = 'agendado'` do mesmo telefone é bloqueada por padrão (`CONFLITO_HORARIO`), ignorando cancelados, concluídos, o próprio `id` na remarcação e horários adjacentes. Só grava com `permitir_conflito = true` após confirmação explícita do usuário.
+Sobreposição (`inicio < outro.fim` e `fim > outro.inicio`) entre compromissos com `status = 'agendado'` do mesmo telefone normalizado é bloqueada diretamente no banco de dados (`CONFLITO_HORARIO`) com trava transacional por usuário e constraint de exclusão, ignorando cancelados, concluídos, o próprio `OLD.id` na remarcação e horários adjacentes. Nem o agente de WhatsApp nem o cliente autenticado podem liberar sobreposições via `permitir_conflito`; exceções só ocorrem mediante autorização administrativa explícita controlada no banco.
 
 ### R-006 Remarcar e cancelar exigem identificação segura do compromisso do próprio usuário
 

@@ -118,7 +118,7 @@ describe('Regras e fluxos n8n de cancelamento na Hotmart', () => {
 
     const workflowId = tool.parameters.workflowId as { value?: string };
     assert.ok(workflowId?.value && !/SUBSTITUIR/i.test(workflowId.value), 'workflowId real deve estar preenchido');
-    assert.equal(workflowId.value, 'c3Pv5Uvyx0lA2v48');
+    assert.equal(workflowId.value, 'znbbpDSIEjKIIuYG');
 
     const ramoAtivo = mainWf.connections['Assinatura ativa?']?.main?.[0]?.[0]?.node;
     const ramoInativo = mainWf.connections['Assinatura ativa?']?.main?.[1]?.[0]?.node;

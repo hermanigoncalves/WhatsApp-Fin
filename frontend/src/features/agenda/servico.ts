@@ -35,7 +35,7 @@ export async function criarCompromisso(input: NovoCompromissoInput): Promise<Com
       inicio,
       fim,
       status: 'agendado',
-      permitir_conflito: Boolean(input.permitirConflito),
+      permitir_conflito: false,
       fonte: 'painel',
     })
     .select('*')
@@ -58,7 +58,7 @@ export async function remarcarCompromisso(id: string, input: RemarcarCompromisso
       descricao: textoOpcional(input.descricao),
       inicio,
       fim,
-      permitir_conflito: Boolean(input.permitirConflito),
+      permitir_conflito: false,
     })
     .eq('id', id)
     .eq('status', 'agendado')

@@ -44,7 +44,7 @@ export function ModalCompromisso({
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
-  async function enviar(permitirConflito: boolean) {
+  async function enviar() {
     setErro(null);
     setConflitoServidor(null);
     if (!titulo.trim()) {
@@ -60,21 +60,19 @@ export function ModalCompromisso({
       return;
     }
 
-    if (!permitirConflito) {
-      const encontrados = detectarConflitos(
-        { ...intervalo, ...(compromissoEmEdicao ? { id: compromissoEmEdicao.id } : {}) },
-        existentes,
-      );
-      if (encontrados.length > 0) {
-        setConflitos(encontrados);
-        return;
-      }
+    const encontrados = detectarConflitos(
+      { ...intervalo, ...(compromissoEmEdicao ? { id: compromissoEmEdicao.id } : {}) },
+      existentes,
+    );
+    if (encontrados.length > 0) {
+      setConflitos(encontrados);
+      return;
     }
 
     setSalvando(true);
     try {
       await aoSalvar(
-        { titulo, data, horaInicio, horaFim, local, descricao, permitirConflito },
+        { titulo, data, horaInicio, horaFim, local, descricao, permitirConflito: false },
         compromissoEmEdicao?.id,
       );
       onClose();
@@ -101,7 +99,7 @@ export function ModalCompromisso({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void enviar(false);
+          void enviar();
         }}
         className="space-y-4"
       >
@@ -226,17 +224,7 @@ export function ModalCompromisso({
                 })}
               </ul>
             )}
-            <div className="pt-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={salvando}
-                onClick={() => void enviar(true)}
-              >
-                Agendar mesmo assim
-              </Button>
-            </div>
+            <p className="text-xs">Escolha outro horário livre para salvar este compromisso.</p>
           </div>
         )}
 

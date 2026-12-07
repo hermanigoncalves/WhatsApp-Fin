@@ -39,9 +39,13 @@ Arquitetura em produção:
    24. `supabase/migrations/20261128000004_contas_fixas_dia_1.sql`
    25. `supabase/migrations/20261129000001_lembrete_diario.sql`
    26. `supabase/migrations/20261129000002_aviso_compromisso_1h.sql`
+   27. `supabase/migrations/20261130000001_contas_previstas.sql`
+   28. `supabase/migrations/20261130000002_recorrente_whatsapp_idempotente.sql` (antes de importar o fluxo: o nó `cadastrar_recorrente` grava na view `vw_recorrentes_whatsapp`)
+   29. `supabase/migrations/20261203000001_compromissos_sem_termino.sql`
+   30. `supabase/migrations/20261207000001_compromissos_conflito_definitivo.sql` (correção definitiva de conflitos da agenda com `btree_gist`, lock transacional e bloqueio de bypass)
 
    As demais migrações em `supabase/migrations/` (2026-03) são do modelo antigo em inglês e **não** são necessárias.
-   Depois de rodar, confira em **Database > Migrations** (ou `select` nas tabelas `compromissos` e `vinculos_whatsapp`) que as 26 foram aplicadas, sobretudo a 19 (`hardening_producao`).
+   Depois de rodar, confira em **Database > Migrations** (ou `select` nas tabelas `compromissos` e `vinculos_whatsapp`) que as 28 foram aplicadas, sobretudo a 19 (`hardening_producao`).
 3. **Authentication > URL Configuration**:
    - **Site URL:** `https://SEU-DOMINIO` (o mesmo valor de `APP_URL`).
    - **Redirect URLs:** `https://SEU-DOMINIO/definir-senha` e `https://SEU-DOMINIO/**`. Sem isso o link do convite não abre a tela de definir senha.
@@ -78,8 +82,8 @@ Arquitetura em produção:
    | `N8N_EMAIL_WEBHOOK_SECRET` | sim | Segredo (header `x-webhook-secret`), igual ao valor da credencial Header Auth do nó `Receber convite` no n8n |
    | `HOTMART_HOTTOK` | sim | Token do webhook (Hotmart > Webhook > Autenticação). Sem ele o webhook recusa tudo |
    | `ALLOWED_ORIGINS` | sim | Origens permitidas por CORS nos endpoints `api/admin/*` (`https://SEU-DOMINIO`) |
-   | `CREDENCIAIS_ENCRYPTION_KEY` | sim (produção) | Segredo longo (32+ bytes) que cifra, em AES-256-GCM, as credenciais salvas no painel admin (OpenAI, WAHA). Trocar depois invalida as já salvas |
-   | `WAHA_WEBHOOK_SECRET` | recomendado | Segredo que o WAHA envia no header `X-Api-Key` ao chamar o webhook do n8n. Também pode ser salvo pelo painel admin |
+   | `CREDENCIAIS_ENCRYPTION_KEY` | sim (produção) | Segredo longo (32+ bytes) que cifra, em AES-256-GCM, as credenciais salvas no painel admin (OpenAI, WAHA). Trocar depois invalida as já salvas. Use a MESMA chave em todos os ambientes que apontam para o mesmo Supabase (Production, Preview, local); configure antes do deploy desta versão e não a remova depois: a primeira leitura cifra os valores em texto puro |
+   | `WAHA_WEBHOOK_SECRET` | recomendado | Segredo que o WAHA envia no header `X-Api-Key` ao chamar o webhook do n8n. Salve pelo SQL Editor em `credenciais_servico` (não pelo painel admin) |
    | `HOTMART_PRODUTO_ID` | não | Padrão `8889619`. Use `0` ou `788921` só para testar com o sandbox da Hotmart |
    | `USD_BRL` | não | Cotação USD→BRL para o custo em reais (padrão `5.50`) |
    | `BOT_SECRET_TOKEN`, `OPENAI_API_KEY` | só se usar `api/whatsapp/webhook` | Endpoint interno que interpreta texto com a OpenAI (header `x-bot-secret`). Sem `BOT_SECRET_TOKEN` ele responde 500 |
@@ -107,9 +111,9 @@ Regras de acesso (plano mensal):
 O WhatsApp roda pelo **WAHA** (não há mais Meta Cloud API). Siga `n8n/README.md`:
 
 1. Importe no n8n `n8n/finalzap-waha.json` (principal), `n8n/finalzap-agente-agenda.json` e `n8n/finalzap-cancelar-assinatura-hotmart.json` (sub-workflows), além de `n8n/finalzap-email-convite.json` e `n8n/finalzap-lembretes.json` (lembrete diário).
-2. Crie as credenciais: "Supabase FINALZAP" (service_role, **só no n8n**), `Waha api` (Header Auth, header `X-Api-Key`), OpenAI e Gmail.
-3. No painel admin do FinalZap (aba de credenciais), salve `WAHA_URL`, `WAHA_API_KEY` e, se quiser, `WAHA_WEBHOOK_SECRET`. Eles ficam cifrados no banco (`CREDENCIAIS_ENCRYPTION_KEY`).
-4. Pelo painel admin, inicie a sessão `FinalZap`, leia o QR Code com o número do FinalZap e registre a URL de produção do webhook do n8n (`/webhook/finalzap-waha`). O webhook exige o header `X-Api-Key`.
+2. Crie as credenciais: "Supabase FINALZAP" (service_role, **só no n8n**), `Waha api` (Header Auth, header `X-Api-Key`, valor = API key do WAHA; usada nas chamadas de saída), `Waha webhook` (Header Auth, header `X-Api-Key`, valor = `WAHA_WEBHOOK_SECRET`; selecione só no nó de entrada `Mensagem no WhatsApp`, salve e ative o workflow), OpenAI e Gmail. Não troque o valor de `Waha api`: isso derruba as respostas.
+3. Insira `WAHA_URL`, `WAHA_API_KEY`, `WAHA_WEBHOOK_SECRET` e `WAHA_WEBHOOK_URL` em `credenciais_servico` pelo SQL Editor. Na primeira leitura o servidor cifra cada valor com `CREDENCIAIS_ENCRYPTION_KEY`. Grave `WAHA_WEBHOOK_SECRET` só depois de trocar a credencial do nó de entrada no n8n (passo 2); antes disso, não o defina.
+4. Só depois dos passos 2 e 3, pelo painel admin, clique em Conectar para iniciar a sessão `FinalZap` e leia o QR Code com o número do FinalZap. A URL do webhook vem de `WAHA_WEBHOOK_URL` e o header `X-Api-Key` usa `WAHA_WEBHOOK_SECRET` (obrigatório; sem ele o painel avisa e não reconfigura o webhook). Faça os passos 2 a 4 em sequência: até clicar em Conectar, o WAHA ainda envia o header antigo e as mensagens recebidas são recusadas pelo nó de entrada.
 5. O lembrete diário das 8h (`finalzap-lembretes.json`) é texto simples via WAHA; não precisa de template aprovado. O mesmo workflow avisa cada compromisso 1 hora antes (roda a cada 10 minutos). Ative esse workflow no n8n.
 
 ## 5. Checagem depois do deploy

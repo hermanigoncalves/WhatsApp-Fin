@@ -914,6 +914,106 @@ async function runFrontendSuite() {
       },
     );
 
+    // TC012: Fluxo WhatsApp -> Front (Dashboard, Transações e Agenda com conflito de remarcação [R-004/R-005])
+    await runCase(
+      'TC012',
+      'UI-E2E',
+      'WhatsApp-to-Front flow: Dashboard feed, Transactions list, and Agenda reschedule conflict [R-004/R-005]',
+      async () => {
+        const waContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+        const waState = createMockSupabaseState({ authenticated: true, hasProfile: true, role: 'user' });
+        waState.movimentacoes.unshift({
+          id: 'mov-wa-fluxo',
+          telefone: waState.perfil.telefone,
+          tipo: 'despesa',
+          valor: 120.5,
+          moeda: 'BRL',
+          categoria: 'Alimentação',
+          descricao: '[RE] Mercado WhatsApp',
+          data: TODAY_ISO,
+          mes: CURRENT_MONTH,
+          fonte: 'whatsapp',
+          created_at: `${TODAY_ISO}T12:00:00Z`,
+          updated_at: `${TODAY_ISO}T12:00:00Z`,
+        });
+        waState.compromissos = [
+          {
+            id: 'comp-wa-juliana',
+            telefone: waState.perfil.telefone,
+            titulo: 'Fazer escova com Juliana',
+            local: null,
+            descricao: null,
+            inicio: `${TODAY_ISO}T14:00:00-03:00`,
+            fim: `${TODAY_ISO}T15:00:00-03:00`,
+            status: 'agendado',
+            permitir_conflito: false,
+            fonte: 'whatsapp',
+            created_at: `${TODAY_ISO}T08:00:00Z`,
+            updated_at: `${TODAY_ISO}T08:00:00Z`,
+          },
+          {
+            id: 'comp-wa-fernanda',
+            telefone: waState.perfil.telefone,
+            titulo: 'Fazer as unhas com Fernanda',
+            local: null,
+            descricao: null,
+            inicio: `${TODAY_ISO}T15:30:00-03:00`,
+            fim: `${TODAY_ISO}T16:30:00-03:00`,
+            status: 'agendado',
+            permitir_conflito: false,
+            fonte: 'whatsapp',
+            created_at: `${TODAY_ISO}T08:05:00Z`,
+            updated_at: `${TODAY_ISO}T08:05:00Z`,
+          },
+          {
+            id: 'comp-wa-sem-termino',
+            telefone: waState.perfil.telefone,
+            titulo: 'Ligar para o contador',
+            local: null,
+            descricao: null,
+            inicio: `${TODAY_ISO}T18:00:00-03:00`,
+            fim: `${TODAY_ISO}T18:01:00-03:00`,
+            status: 'agendado',
+            permitir_conflito: false,
+            fonte: 'whatsapp',
+            created_at: `${TODAY_ISO}T08:10:00Z`,
+            updated_at: `${TODAY_ISO}T08:10:00Z`,
+          },
+        ];
+
+        await attachSupabaseContextMock(waContext, waState);
+        const waPage = await waContext.newPage();
+
+        // 1. Dashboard reflete lançamento via WhatsApp
+        await waPage.goto(`${BASE_URL}/dashboard`, { waitUntil: 'networkidle' });
+        await waPage.getByText('Últimos Lançamentos via WhatsApp').waitFor();
+        await waPage.getByText('[RE] Mercado WhatsApp').first().waitFor();
+
+        // 2. Transações reflete lançamento via WhatsApp
+        await waPage.goto(`${BASE_URL}/transactions`, { waitUntil: 'networkidle' });
+        await waPage.getByText('[RE] Mercado WhatsApp').first().waitFor();
+
+        // 3. Agenda reflete compromissos do WhatsApp (com e sem término) e bloqueia remarcação conflitante
+        await waPage.goto(`${BASE_URL}/agenda`, { waitUntil: 'networkidle' });
+        await waPage.getByText('Fazer escova com Juliana').waitFor();
+        await waPage.getByText(/14:00 às 15:00/).waitFor();
+        await waPage.getByText('Ligar para o contador').waitFor();
+        assert.equal(await waPage.getByText(/18:00 às 18:01/).count(), 0);
+
+        await waPage.getByRole('button', { name: 'Remarcar' }).nth(1).click();
+        await waPage.locator('#agenda-inicio').fill('14:15');
+        await waPage.locator('#agenda-fim').fill('15:15');
+        await waPage.getByRole('button', { name: 'Salvar alteração' }).click();
+
+        await waPage.getByText('Conflito de horário detectado').waitFor();
+        await waPage.getByRole('button', { name: 'Cancelar', exact: true }).last().click();
+        await waPage.getByText(/15:30 às 16:30/).waitFor();
+
+        await waPage.screenshot({ path: path.join(SCREENSHOT_DIR, 'TC012-fluxo-whatsapp-front.png') });
+        await waContext.close();
+      },
+    );
+
     await userContext.close();
   } finally {
     await browser.close();
@@ -1364,6 +1464,31 @@ async function runBackendSuite() {
         db.convites.length = 0;
         db.reenvios.length = 0;
       }
+    },
+  );
+
+  // IT-002: WhatsApp Webhook Gate + Idempotency + Schedule Conflict Contract
+  await runCase(
+    'IT-002',
+    'API-IT',
+    'WhatsApp webhook enforces secret/payload/message_id gates before DB or OpenAI [R-007]',
+    async () => {
+      assert.ok(epGatePassed.has('EP-006'), 'Prerequisite EP-006 must pass gate');
+      process.env.BOT_SECRET_TOKEN = 'bot-secret-qa-2026';
+
+      const missingMsgId = await invokeHandler(whatsappWebhookHandler, {
+        method: 'POST',
+        headers: { 'x-bot-secret': 'bot-secret-qa-2026' },
+        body: { telefone: '5511999998888', message: 'Gastei 35 no almoço' },
+      });
+      assert.equal(missingMsgId.status, 400);
+
+      const blankMsgId = await invokeHandler(whatsappWebhookHandler, {
+        method: 'POST',
+        headers: { 'x-bot-secret': 'bot-secret-qa-2026' },
+        body: { telefone: '5511999998888', message: 'Gastei 35 no almoço', message_id: '   ' },
+      });
+      assert.equal(blankMsgId.status, 400);
     },
   );
 

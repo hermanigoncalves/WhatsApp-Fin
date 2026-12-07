@@ -1,0 +1,364 @@
+{
+  "name": "FINALZAP - Alerta de erros (WhatsApp HTTP + IA)",
+  "nodes": [
+    {
+      "id": "e7a10000-0000-4000-8000-000000000001",
+      "name": "Capturar erro do FinalZap",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e7a10000-0000-4000-8000-000000000002",
+      "name": "Montar alerta detalhado",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "workflow-name",
+              "name": "workflowName",
+              "value": "={{ $('Capturar erro do FinalZap').item.json.workflow?.name || 'Desconhecido' }}",
+              "type": "string"
+            },
+            {
+              "id": "workflow-id",
+              "name": "workflowId",
+              "value": "={{ $('Capturar erro do FinalZap').item.json.workflow?.id || '-' }}",
+              "type": "string"
+            },
+            {
+              "id": "execution-id",
+              "name": "executionId",
+              "value": "={{ $('Capturar erro do FinalZap').item.json.execution?.id || '-' }}",
+              "type": "string"
+            },
+            {
+              "id": "execution-url",
+              "name": "executionUrl",
+              "value": "={{ $('Capturar erro do FinalZap').item.json.execution?.url || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "workflow-url",
+              "name": "workflowUrl",
+              "value": "={{ ($('Capturar erro do FinalZap').item.json.execution?.url || '').split('/executions/')[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "execution-mode",
+              "name": "executionMode",
+              "value": "={{ $('Capturar erro do FinalZap').item.json.execution?.mode || $('Capturar erro do FinalZap').item.json.trigger?.mode || 'trigger' }}",
+              "type": "string"
+            },
+            {
+              "id": "failed-node",
+              "name": "failedNode",
+              "value": "={{ $('Capturar erro do FinalZap').item.json.execution?.lastNodeExecuted || $('Capturar erro do FinalZap').item.json.execution?.error?.node?.name || $('Capturar erro do FinalZap').item.json.trigger?.error?.node?.name || 'Gatilho / Nao identificado' }}",
+              "type": "string"
+            },
+            {
+              "id": "failed-node-type",
+              "name": "failedNodeType",
+              "value": "={{ $('Capturar erro do FinalZap').item.json.execution?.error?.node?.type || $('Capturar erro do FinalZap').item.json.trigger?.error?.node?.type || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "error-name",
+              "name": "errorName",
+              "value": "={{ $('Capturar erro do FinalZap').item.json.execution?.error?.name || $('Capturar erro do FinalZap').item.json.trigger?.error?.name || 'Error' }}",
+              "type": "string"
+            },
+            {
+              "id": "error-http-code",
+              "name": "errorHttpCode",
+              "value": "={{ String($('Capturar erro do FinalZap').item.json.execution?.error?.httpCode ?? $('Capturar erro do FinalZap').item.json.trigger?.error?.httpCode ?? '') }}",
+              "type": "string"
+            },
+            {
+              "id": "error-message",
+              "name": "errorMessage",
+              "value": "={{ String($('Capturar erro do FinalZap').item.json.execution?.error?.message || $('Capturar erro do FinalZap').item.json.trigger?.error?.message || 'Erro sem mensagem') }}",
+              "type": "string"
+            },
+            {
+              "id": "error-description",
+              "name": "errorDescription",
+              "value": "={{ (() => {\n  const d = $('Capturar erro do FinalZap').item.json;\n  const err = d.execution?.error || d.trigger?.error || {};\n  const partes = [];\n  if (err.description) partes.push(String(err.description));\n  if (err.cause?.message) partes.push('Causa: ' + String(err.cause.message));\n  if (err.context && typeof err.context === 'object' && Object.keys(err.context).length > 0) {\n    partes.push('Contexto: ' + JSON.stringify(err.context));\n  }\n  return partes.join(' | ').slice(0, 1000);\n})() }}",
+              "type": "string"
+            },
+            {
+              "id": "error-stack",
+              "name": "errorStack",
+              "value": "={{ (() => {\n  const d = $('Capturar erro do FinalZap').item.json;\n  const err = d.execution?.error || d.trigger?.error || {};\n  if (!err.stack) return '';\n  return String(err.stack).split('\\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join('\\n').slice(0, 600);\n})() }}",
+              "type": "string"
+            },
+            {
+              "id": "occurred-at-br",
+              "name": "occurredAtBr",
+              "value": "={{ (() => {\n  const d = $('Capturar erro do FinalZap').item.json;\n  const ts = d.execution?.error?.timestamp ?? d.trigger?.error?.timestamp;\n  return ts ? DateTime.fromMillis(Number(ts)).setZone('America/Sao_Paulo').toFormat('dd/MM/yyyy HH:mm:ss') : $now.setZone('America/Sao_Paulo').toFormat('dd/MM/yyyy HH:mm:ss');\n})() }}",
+              "type": "string"
+            },
+            {
+              "id": "mensagem-whatsapp",
+              "name": "mensagemWhatsapp",
+              "value": "={{ (() => {\n  const d = $('Capturar erro do FinalZap').item.json;\n  const exec = d.execution || {};\n  const err = exec.error || d.trigger?.error || {};\n  const workflowName = d.workflow?.name || 'Desconhecido';\n  const workflowId = d.workflow?.id || '-';\n  const executionId = exec.id || '-';\n  const executionUrl = exec.url || '';\n  const workflowUrl = executionUrl ? executionUrl.split('/executions/')[0] : '';\n  const executionMode = exec.mode || d.trigger?.mode || 'trigger';\n  const failedNode = exec.lastNodeExecuted || err.node?.name || 'Gatilho / Nao identificado';\n  const failedNodeType = err.node?.type || '';\n  const errorName = err.name || 'Error';\n  const errorHttpCode = err.httpCode != null && err.httpCode !== '' ? String(err.httpCode) : '';\n  const errorMessage = String(err.message || 'Erro sem mensagem').slice(0, 900);\n  const descPartes = [];\n  if (err.description) descPartes.push(String(err.description));\n  if (err.cause?.message) descPartes.push('Causa: ' + String(err.cause.message));\n  if (err.context && typeof err.context === 'object' && Object.keys(err.context).length > 0) {\n    descPartes.push('Contexto: ' + JSON.stringify(err.context));\n  }\n  const errorDescription = descPartes.join(' | ').slice(0, 900);\n  const errorStack = err.stack ? String(err.stack).split('\\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join('\\n').slice(0, 600) : '';\n  const ts = err.timestamp;\n  const occurredAtBr = ts ? DateTime.fromMillis(Number(ts)).setZone('America/Sao_Paulo').toFormat('dd/MM/yyyy HH:mm:ss') : $now.setZone('America/Sao_Paulo').toFormat('dd/MM/yyyy HH:mm:ss');\n  const linhas = [\n    '🚨 *ERRO NO FINALZAP (n8n)*',\n    '',\n    '*Fluxo:* ' + workflowName + ' (' + workflowId + ')',\n    '*Nó com erro:* ' + failedNode + (failedNodeType ? ' (' + failedNodeType + ')' : ''),\n    '*Tipo:* ' + errorName + (errorHttpCode ? ' | HTTP ' + errorHttpCode : ''),\n    '*Mensagem:* ' + errorMessage,\n  ];\n  if (errorDescription && errorDescription !== errorMessage) {\n    linhas.push('*Detalhes / Causa:* ' + errorDescription);\n  }\n  if (errorStack) {\n    linhas.push('*Stack:*');\n    linhas.push('```' + errorStack + '```');\n  }\n  linhas.push('*Execução:* #' + executionId + ' (' + executionMode + ')');\n  linhas.push('*Horário (Brasília):* ' + occurredAtBr);\n  if (executionUrl) linhas.push('*Abrir execução:* ' + executionUrl);\n  if (workflowUrl) linhas.push('*Abrir editor:* ' + workflowUrl);\n  return linhas.join('\\n');\n})() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e7a10000-0000-4000-8000-000000000006",
+      "name": "Analisar erro com IA",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        480,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analise este erro ocorrido em um fluxo n8n do FINALZAP e diga de forma objetiva como resolver:\n\nFluxo: {{ $('Montar alerta detalhado').first().json.workflowName }}\nNó com erro: {{ $('Montar alerta detalhado').first().json.failedNode }} ({{ $('Montar alerta detalhado').first().json.failedNodeType }})\nTipo do erro: {{ $('Montar alerta detalhado').first().json.errorName }}\nHTTP Code: {{ $('Montar alerta detalhado').first().json.errorHttpCode }}\nMensagem: {{ $('Montar alerta detalhado').first().json.errorMessage }}\nDetalhes/Causa: {{ $('Montar alerta detalhado').first().json.errorDescription }}\nStack: {{ $('Montar alerta detalhado').first().json.errorStack }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "Você é um engenheiro especialista em n8n, WAHA, Supabase, OpenAI e Hotmart dando suporte ao sistema FINALZAP.\nResponda em português do Brasil, de forma curta e direta para leitura no WhatsApp (máximo 10 linhas).\nUse APENAS as informações fornecidas no erro — não invente nomes de tabelas, colunas, nós ou endpoints que não estejam no texto.\nResponda exatamente neste formato:\n*Causa provável:* <1 frase objetiva>\n*Como resolver:*\n1. <passo prático>\n2. <passo prático>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e7a10000-0000-4000-8000-000000000007",
+      "name": "Modelo OpenAI",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        224
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini",
+          "cachedResultName": "gpt-5-mini"
+        },
+        "options": {
+          "reasoningEffort": "low",
+          "timeout": 25000,
+          "maxRetries": 1
+        }
+      }
+    },
+    {
+      "id": "e7a10000-0000-4000-8000-000000000008",
+      "name": "Montar mensagem final",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "mensagem-final",
+              "name": "mensagemFinal",
+              "value": "={{ (() => {\n  const base = $('Montar alerta detalhado').first().json.mensagemWhatsapp || '';\n  const ia = String($('Analisar erro com IA').first().json?.text || '').trim().slice(0, 1200);\n  if (ia) {\n    return base + '\\n\\n🤖 *Diagnóstico e como resolver (IA):*\\n' + ia;\n  }\n  return base + '\\n\\n⚠️ _Diagnóstico por IA indisponível neste erro._';\n})() }}",
+              "type": "string"
+            },
+            {
+              "id": "destinatarios",
+              "name": "destinatarios",
+              "value": "={{ [{ nome: 'Hermani', telefone: '5533984282601' }, { nome: 'Sueli', telefone: '5533999676959' }] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e7a10000-0000-4000-8000-000000000003",
+      "name": "Expandir destinatarios",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "fieldToSplitOut": "destinatarios",
+        "include": "noOtherFields",
+        "options": {}
+      }
+    },
+    {
+      "id": "e7a10000-0000-4000-8000-000000000004",
+      "name": "Verificar WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://finalzap-waha.w2n09k.easypanel.host/api/contacts/check-exists",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "keypair",
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "phone",
+              "value": "={{ $('Expandir destinatarios').item.json.telefone }}"
+            },
+            {
+              "name": "session",
+              "value": "FinalZap"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "e7a10000-0000-4000-8000-000000000005",
+      "name": "Enviar alerta no WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://finalzap-waha.w2n09k.easypanel.host/api/sendText",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ session: 'FinalZap', chatId: ($('Verificar WhatsApp').item.json.numberExists && $('Verificar WhatsApp').item.json.chatId) ? $('Verificar WhatsApp').item.json.chatId : ($('Expandir destinatarios').item.json.telefone + '@c.us'), text: $('Montar mensagem final').first().json.mensagemFinal }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Capturar erro do FinalZap": {
+      "main": [
+        [
+          {
+            "node": "Montar alerta detalhado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar alerta detalhado": {
+      "main": [
+        [
+          {
+            "node": "Analisar erro com IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analisar erro com IA": {
+      "main": [
+        [
+          {
+            "node": "Montar mensagem final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo OpenAI": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analisar erro com IA",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar mensagem final": {
+      "main": [
+        [
+          {
+            "node": "Expandir destinatarios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expandir destinatarios": {
+      "main": [
+        [
+          {
+            "node": "Verificar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Enviar alerta no WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  }
+}

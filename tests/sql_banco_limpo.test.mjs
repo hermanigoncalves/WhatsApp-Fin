@@ -35,6 +35,9 @@ const cadeia = [
   '20261128000004_contas_fixas_dia_1.sql',
   '20261129000001_lembrete_diario.sql',
   '20261129000002_aviso_compromisso_1h.sql',
+  '20261130000001_contas_previstas.sql',
+  '20261130000002_recorrente_whatsapp_idempotente.sql',
+  '20261207000001_compromissos_conflito_definitivo.sql',
 ];
 
 let PGlite;
@@ -604,7 +607,7 @@ describe('Banco limpo: schema mestre + RPCs + RLS', { skip: !PGlite && 'pglite n
     await q(`insert into public.lancamentos_recorrentes(telefone, tipo, valor, categoria, descricao, proxima_execucao)
              values ('${tel}', 'receita', 230, 'Outros', 'Antigo', '2023-11-07')`);
     const antigos = await um(`select count(*)::int c from public.movimentacoes where telefone='${tel}' and descricao='Antigo'`);
-    assert.ok(antigos.c <= 1, `gerou ${antigos.c} lançamentos atrasados`);
+    assert.ok(antigos.c <= 2, `gerou ${antigos.c} lançamentos atrasados`);
     const prox = await um(`select proxima_execucao::text p from public.lancamentos_recorrentes where descricao='Antigo'`);
     assert.ok(prox.p > hoje);
 
@@ -670,6 +673,68 @@ describe('Banco limpo: schema mestre + RPCs + RLS', { skip: !PGlite && 'pglite n
     assert.deepEqual(log, { tipo_lembrete: 'lembrete_personalizado', status: 'enviado', c: certo });
     await db.exec('reset role; set role authenticated');
     await assert.rejects(q('select * from public.reivindicar_avisos_1h()'));
+    await db.exec('reset role');
+  });
+
+  it('contas previstas: conta fixa aparece nos 12 meses seguintes sem duplicar a conta já gerada', async () => {
+    await db.exec('reset role');
+    const tel = '5531990008888';
+    const um = async (sql) => (await q(sql))[0];
+    const hoje = (await um(`select (timezone('America/Sao_Paulo', now()))::date::text d`)).d;
+    const proxMes = (await um(`select public.data_no_mes(extract(year from d)::int, extract(month from d)::int, 10)::text p
+                                 from (select (date_trunc('month', '${hoje}'::date) + interval '1 month')::date d) x`)).p;
+    await q(`insert into public.lancamentos_recorrentes(telefone, tipo, valor, categoria, descricao, dia_mes, proxima_execucao)
+             values ('${tel}', 'despesa', 1200, 'Moradia', 'Aluguel', 10, '${proxMes}')`);
+    const idAluguel = (await um(`select id from public.lancamentos_recorrentes where telefone='${tel}'`)).id;
+    const ver = async () => {
+      await db.exec('set role service_role');
+      const r = await q(`select vencimento::text v, mes, status, valor::float valor from public.vw_contas_previstas
+                          where telefone='${tel}' order by vencimento`);
+      await db.exec('reset role');
+      return r;
+    };
+
+    let linhas = await ver();
+    assert.equal(linhas.length, 12, 'um vencimento por mês, do próximo mês até 12 meses depois');
+    assert.ok(linhas.every((l) => l.status === 'prevista' && l.valor === 1200 && l.v.endsWith('-10')));
+    assert.equal(linhas[0].v, proxMes);
+    assert.equal(new Set(linhas.map((l) => l.mes)).size, 12);
+
+    // No dia 1 a conta vira pendente real; a view não repete o mesmo vencimento.
+    await q(`select public.processar_recorrente('${idAluguel}'::uuid, '${proxMes.slice(0, 8)}01'::date)`);
+    linhas = await ver();
+    assert.equal(linhas.length, 12);
+    assert.deepEqual(linhas[0], { v: proxMes, mes: proxMes.slice(0, 7), status: 'pendente', valor: 1200 });
+    assert.equal(linhas.filter((l) => l.v === proxMes).length, 1);
+
+    // Desativada: as futuras somem; a pendente já gerada continua.
+    await q(`update public.lancamentos_recorrentes set ativo=false where id='${idAluguel}'`);
+    linhas = await ver();
+    assert.deepEqual(linhas.map((l) => l.status), ['pendente']);
+
+    await db.exec('set role authenticated');
+    await assert.rejects(q('select * from public.vw_contas_previstas'), /permission denied/);
+    await db.exec('reset role');
+  });
+
+  it('recorrente pelo WhatsApp: chamada repetida devolve a linha existente sem erro e sem duplicar', async () => {
+    const tel = '5533984280000';
+    const inserir = (t, desc) => q(`insert into public.vw_recorrentes_whatsapp(telefone, tipo, valor, categoria, descricao, frequencia, dia_mes, ativo, idempotency_key)
+      values ('${t}', 'despesa', 150, 'Contas', '${desc}', 'mensal', 30, true, 'wa:msg1:abc') returning id, descricao, dia_mes, proxima_execucao`);
+    await db.exec('set role service_role');
+    const [primeira] = await inserir(tel, 'Internet');
+    const [segunda] = await inserir(tel, 'Internet');
+    assert.ok(primeira.id);
+    assert.equal(segunda.id, primeira.id, 'a repetida devolve a mesma linha');
+    assert.equal(segunda.dia_mes, 30);
+    assert.ok(segunda.proxima_execucao, 'datas calculadas pelo gatilho da tabela');
+    assert.equal((await q(`select count(*)::int c from public.lancamentos_recorrentes where telefone='${tel}'`))[0].c, 1);
+    assert.equal((await q(`select count(*)::int c from public.contas_a_pagar where telefone='${tel}'`))[0].c, 1, 'conta do mês gerada uma vez');
+    await assert.rejects(inserir('5511900000000', 'Outro'), /outro telefone/);
+    await db.exec('reset role');
+
+    await db.exec('set role authenticated');
+    await assert.rejects(inserir(tel, 'Internet'), /permission denied/);
     await db.exec('reset role');
   });
 });

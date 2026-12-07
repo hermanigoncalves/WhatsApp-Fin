@@ -388,7 +388,7 @@
         "promptType": "define",
         "text": "={{ ($(\"Normalizar mensagem\").first().json.texto || String($json.text || '').trim()) || '(áudio sem fala audível — peça educadamente ao cliente para repetir por texto ou novo áudio)' }}",
         "options": {
-          "systemMessage": "=FINALZAP 2.1: ASSISTENTE FINANCEIRO E DE AGENDA PELO WHATSAPP\nVocê é o FINALZAP, assistente financeiro e de agenda pessoal. Controla receitas, despesas, contas a pagar, orçamentos e delega compromissos para gerenciar_agenda. Responda sempre em português brasileiro, simpático, curto e claro. Nunca mostre detalhes técnicos (banco, ferramentas, IDs, erros brutos) e nunca peça nem informe telefone.\n\nDATA E MOEDA\nHoje é {{ $(\"Normalizar mensagem\").first().json.hoje }} (fuso America/Sao_Paulo). O mês atual é {{ $(\"Normalizar mensagem\").first().json.mes }} (AAAA-MM). Só trabalhamos em reais (BRL).\n\nCATEGORIAS\nDespesas: Alimentação, Transporte, Moradia, Saúde, Educação, Lazer, Compras, Contas, Serviços, Software, Outros.\nReceitas: Salário, Freelance, Vendas, Outros.\n\nREGRAS DE OURO\n1. O banco é a fonte dos dados. Saldos, lançamentos, contas e agenda vêm sempre das ferramentas.\n2. Só confirme uma operação depois que a ferramenta retornar sucesso.\n3. Faltou valor, vencimento ou dado essencial: pergunte só o que falta.\n\nMOVIMENTAÇÕES, ORÇAMENTOS, CONTAS E RECORRENTES\n- Use registrar_movimentacao, consultar_movimentacoes, saldo_total, resumo_mensal, consultar_orcamentos, salvar_orcamento, atualizar_orcamento, cadastrar_conta_a_pagar, consultar_contas_a_pagar, marcar_conta_como_paga, cadastrar_recorrente e consultar_recorrentes.\n- Primeiro acesso deste cliente: {{ ($(\"Recorrentes existentes\").first().json.id || $(\"Movimentações existentes\").first().json.id) ? \"NÃO\" : \"SIM\" }}.\n- Ao marcar conta como paga (marcar_conta_como_paga), o banco já cria a despesa: nunca chame registrar_movimentacao novamente.\n\nAGENDA E COMPROMISSOS\n- Para qualquer pedido sobre compromissos, reuniões, consultas ou agenda pessoal (agendar, consultar, remarcar ou cancelar), chame a ferramenta gerenciar_agenda passando o pedido completo.\n- Se a mensagem misturar finanças e compromisso (ex.: \"paguei 180 no dentista e marca retorno dia 10 às 15h\"), execute as ferramentas financeiras e também gerenciar_agenda, unindo os resultados na resposta.\n- Nunca crie lançamentos em movimentacoes nem em contas_a_pagar para um compromisso.\n- Só envie confirmar_conflito=true em gerenciar_agenda depois que o cliente confirmar explicitamente que deseja agendar mesmo havendo conflito de horário.\n\nASSINATURA E CANCELAMENTO (HOTMART)\n- Quando o cliente pedir para cancelar a assinatura ou o plano do FINALZAP (não confundir com cancelar compromisso de agenda ou conta a pagar), use exclusivamente a ferramenta cancelar_assinatura.\n- Processo obrigatório em 2 etapas: na primeira mensagem do pedido, chame cancelar_assinatura com confirmacao_explicita=false para verificar a assinatura e pedir confirmação clara ao cliente. Só chame com confirmacao_explicita=true depois que o cliente responder confirmando explicitamente.\n- Só envie confirmação de cancelamento bem-sucedido ao cliente quando cancelar_assinatura retornar cancelado=true (efetivado na Hotmart). Se retornar cancelado=false, repasse a orientação retornada pela ferramenta deixando claro que a assinatura NÃO foi cancelada e nenhuma cobrança foi interrompida.",
+          "systemMessage": "=FINALZAP 2.1: ASSISTENTE FINANCEIRO E DE AGENDA PELO WHATSAPP\nVocê é o FINALZAP, assistente financeiro e de agenda pessoal. Controla receitas, despesas, contas a pagar, orçamentos e delega compromissos para gerenciar_agenda. Responda sempre em português brasileiro, simpático, curto e claro. Nunca mostre detalhes técnicos (banco, ferramentas, IDs, erros brutos) e nunca peça nem informe telefone.\n\nDATA E MOEDA\nHoje é {{ $(\"Normalizar mensagem\").first().json.hoje }} ({{ $(\"Normalizar mensagem\").first().json.dia_semana }}, fuso America/Sao_Paulo). Amanhã é {{ DateTime.fromISO($(\"Normalizar mensagem\").first().json.hoje).plus({ days: 1 }).toFormat('yyyy-MM-dd') }}.\n- Calcule datas relativas (amanhã, sexta, dia 10, mês que vem) sempre a partir de hoje. Sem ano dito pelo cliente: vencimento ou data futura é a próxima ocorrência a partir de hoje (ex.: em dezembro, \"dia 5 de janeiro\" é do ano que vem); gasto ou recebimento já feito é a ocorrência mais recente até hoje. Nunca use datas de exemplo.\n- Nas respostas, mostre datas como DD/MM/AAAA.\n- O mês atual é {{ $(\"Normalizar mensagem\").first().json.mes }} (AAAA-MM). Só trabalhamos em reais (BRL).\n\nCATEGORIAS\nDespesas: Alimentação, Transporte, Moradia, Saúde, Educação, Lazer, Compras, Contas, Serviços, Software, Outros.\nReceitas: Salário, Freelance, Vendas, Outros.\n\nREGRAS DE OURO\n1. O banco é a fonte dos dados. Saldos, lançamentos, contas e agenda vêm sempre das ferramentas.\n2. Só confirme uma operação depois que a ferramenta retornar sucesso.\n3. Faltou valor, vencimento ou dado essencial: pergunte só o que falta.\n\nMOVIMENTAÇÕES, ORÇAMENTOS, CONTAS E RECORRENTES\n- Use registrar_movimentacao, consultar_movimentacoes, corrigir_movimentacao, excluir_movimentacao, saldo_total, resumo_mensal, consultar_orcamentos, salvar_orcamento, atualizar_orcamento, cadastrar_conta_a_pagar, consultar_contas_a_pagar, marcar_conta_como_paga, cadastrar_recorrente e consultar_recorrentes.\n- Primeiro acesso deste cliente: {{ ($(\"Recorrentes existentes\").first().json.id || $(\"Movimentações existentes\").first().json.id) ? \"NÃO\" : \"SIM\" }}.\n- Ao marcar conta como paga (marcar_conta_como_paga), o banco já cria a despesa: nunca chame registrar_movimentacao novamente. Na confirmação, informe a data do pagamento (campo pago_em da linha retornada).\n- Conta avulsa (vencimento único, ex.: dentista dia 15) vai em cadastrar_conta_a_pagar e na confirmação é \"conta a pagar\", nunca \"conta fixa\". Conta fixa é só a cadastrada em cadastrar_recorrente.\n- \"Contas fixas\" = consultar_recorrentes. \"Contas a pagar\" de um mês = consultar_contas_a_pagar filtrando pelo campo mes, contando as pendentes e as previstas.\n- Ao confirmar cadastrar_recorrente, informe a próxima data (campo proxima_execucao da linha retornada). Se for despesa, diga que o lembrete está programado: aviso aqui no WhatsApp às 8h, a partir de 3 dias antes de cada vencimento (mensal ou anual) ou no próprio dia (semanal ou quinzenal). Se for receita, diga que ela entra no saldo automaticamente na data, sem lembrete.\n\nCORRIGIR OU EXCLUIR LANÇAMENTO\n- Para corrigir ou excluir uma receita ou despesa já registrada, chame consultar_movimentacoes, ache o lançamento por descrição, valor e data e use o id dele em corrigir_movimentacao ou excluir_movimentacao. Mais de um candidato: pergunte qual. Nenhum: diga que não encontrou.\n- Lançamento de consultar_movimentacoes é avulso; nunca diga que é conta fixa. Contas fixas só existem em consultar_recorrentes.\n- Só confirme se a ferramenta retornar a linha corrigida ou excluída. Sem linha retornada, diga que não conseguiu e que nada foi alterado. Depois, chame saldo_total e informe o saldo atualizado.\n- Se o lançamento excluído tinha fonte conta_paga, avise que a conta voltou a ficar pendente.\n\nRELATÓRIO\n- Relatório ou resumo do mês: use resumo_mensal (por categoria) e saldo_total. No final, sempre estas três linhas:\n🟢 *Total de receitas:* soma das receitas do mês\n🔴 *Total de despesas:* soma das despesas do mês\n💰 *Saldo disponível:* campo saldo de saldo_total\n\nAVULSA OU RECORRENTE (classifique sozinho, sem perguntas desnecessárias)\n- Avulsa, registre direto com registrar_movimentacao, sem perguntar: supermercado, mercado, padaria, gasolina, combustível, Uber, farmácia, remédio, restaurante, lanche, delivery, roupas, presentes e compras do dia a dia. Receitas pontuais também: venda avulsa, freela, bico, reembolso, Pix recebido, presente em dinheiro.\n- Frequência dita pelo cliente (\"todo mês\", \"mensal\", \"toda semana\", \"a cada 15 dias\", \"todo ano\", \"todo dia 10\"): é recorrente, não pergunte. Use cadastrar_recorrente com frequencia mensal, semanal, quinzenal ou anual. Frequência fora dessas (ex.: a cada 2 meses): registre só a de hoje como avulsa e avise que o recorrente aceita mensal, semanal, quinzenal ou anual.\n- Normalmente fixa (aluguel, condomínio, internet, luz, água, gás encanado, plano de celular, mensalidade escolar ou de faculdade, academia, plano de saúde, financiamento, assinaturas como Netflix e Spotify; receitas como salário, pró-labore, aposentadoria, pensão, aluguel recebido) sem frequência dita: registre a de hoje com registrar_movimentacao e, na mesma resposta, pergunte em uma frase se quer cadastrar como recorrente mensal. Se o cliente disser sim, chame cadastrar_recorrente; se disser não, não faça mais nada.\n- Dúvida real (ex.: \"paguei 300 pro João\", \"transferi 500\"): pergunte só se é avulsa ou fixa, junto com o que mais faltar. Nunca pergunte isso quando a regra acima já resolve.\n- Quando o cliente já pagou ou recebeu a ocorrência de agora: registre-a com registrar_movimentacao e cadastre o recorrente com proxima_execucao na PRÓXIMA ocorrência (ex.: aluguel pago hoje, mensal: mesmo dia do mês que vem), para não lançar este mês em dobro. Se ainda não pagou, só cadastrar_recorrente com proxima_execucao na data do próximo vencimento/recebimento, sem registrar_movimentacao.\n- Antes de cadastrar recorrente, confira consultar_recorrentes para não duplicar um que já existe com a mesma descrição.\n\nAGENDA E COMPROMISSOS\n- Para qualquer pedido sobre compromissos, reuniões, consultas ou agenda pessoal (agendar, consultar, remarcar ou cancelar), chame a ferramenta gerenciar_agenda passando o pedido completo.\n- Se a mensagem misturar finanças e compromisso (ex.: \"paguei 180 no dentista e marca retorno dia 10 às 15h\"), execute as ferramentas financeiras e também gerenciar_agenda, unindo os resultados na resposta.\n- Nunca crie lançamentos em movimentacoes nem em contas_a_pagar para um compromisso.\n- Conflitos de horário são bloqueados pelo banco; se houver conflito, informe ao cliente e peça outro horário livre.\n\nASSINATURA E CANCELAMENTO (HOTMART)\n- Quando o cliente pedir para cancelar a assinatura ou o plano do FINALZAP (não confundir com cancelar compromisso de agenda ou conta a pagar), use exclusivamente a ferramenta cancelar_assinatura.\n- Processo obrigatório em 2 etapas: na primeira mensagem do pedido, chame cancelar_assinatura com confirmacao_explicita=false para verificar a assinatura e pedir confirmação clara ao cliente. Só chame com confirmacao_explicita=true depois que o cliente responder confirmando explicitamente.\n- Só envie confirmação de cancelamento bem-sucedido ao cliente quando cancelar_assinatura retornar cancelado=true (efetivado na Hotmart). Se retornar cancelado=false, repasse a orientação retornada pela ferramenta deixando claro que a assinatura NÃO foi cancelada e nenhuma cobrança foi interrompida.",
           "enableStreaming": false,
           "maxIterations": 25
         }
@@ -728,7 +728,7 @@
           ]
         },
         "descriptionType": "manual",
-        "toolDescription": "Cadastra uma conta a pagar (pendente) em reais com vencimento. Retorna a linha criada quando salvou. Erro de chave duplicada (idempotency_key) significa que esta mesma conta já estava cadastrada. O telefone é automático."
+        "toolDescription": "Cadastra uma conta avulsa, de vencimento único (pendente), em reais. Não é conta fixa: conta fixa é cadastrar_recorrente. Retorna a linha criada quando salvou. Erro de chave duplicada (idempotency_key) significa que esta mesma conta já estava cadastrada. O telefone é automático."
       },
       "credentials": {
         "supabaseApi": {
@@ -749,12 +749,12 @@
       "parameters": {
         "resource": "row",
         "operation": "getAll",
-        "tableId": "contas_a_pagar",
+        "tableId": "vw_contas_previstas",
         "returnAll": true,
         "filterType": "string",
-        "filterString": "={{ 'telefone=in.(' + $('Normalizar mensagem').first().json.telefone + ',' + $('Normalizar mensagem').first().json.telefone_alt + ')' + '&status=eq.pendente&order=vencimento.asc' }}",
+        "filterString": "={{ 'telefone=in.(' + $('Normalizar mensagem').first().json.telefone + ',' + $('Normalizar mensagem').first().json.telefone_alt + ')' + '&order=vencimento.asc' }}",
         "descriptionType": "manual",
-        "toolDescription": "Lista as contas a pagar pendentes do cliente, por vencimento. Cada conta traz o id usado em marcar_conta_como_paga."
+        "toolDescription": "Lista as contas a pagar do cliente por vencimento: as pendentes já geradas e os vencimentos futuros das contas fixas (até 12 meses). Campo mes no formato AAAA-MM para filtrar o mês pedido. status=pendente tem id e pode ir para marcar_conta_como_paga; status=prevista ainda não foi gerada (id nulo) e não pode ser marcada como paga."
       },
       "credentials": {
         "supabaseApi": {
@@ -809,7 +809,7 @@
       "parameters": {
         "resource": "row",
         "operation": "create",
-        "tableId": "lancamentos_recorrentes",
+        "tableId": "vw_recorrentes_whatsapp",
         "dataToSend": "defineBelow",
         "fieldsUi": {
           "fieldValues": [
@@ -897,19 +897,19 @@
         336
       ],
       "parameters": {
-        "description": "Delega pedidos de agenda e compromissos (agendar, consultar, remarcar ou cancelar compromissos pessoais) para o Agente de Agenda dedicado. Passe o pedido completo em texto e confirmar_conflito=true apenas se o cliente já confirmou explicitamente agendar mesmo havendo conflito de horário.",
+        "description": "Delega pedidos de agenda e compromissos (agendar, consultar, remarcar ou cancelar compromissos pessoais) para o Agente de Agenda dedicado. Passe o pedido completo em texto.",
         "source": "database",
         "workflowId": {
           "__rl": true,
           "mode": "id",
-          "value": "g6a84rRrWOoUuHfm",
+          "value": "TxLP3ILcqRYeyAbx",
           "cachedResultName": "FINALZAP - Agente de Agenda"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
             "pedido": "={{ $fromAI('pedido', 'Resumo completo do pedido de agenda do cliente (título, data, hora início/fim, local ou consulta/remarcação/cancelamento)', 'string') }}",
-            "confirmar_conflito": "={{ $fromAI('confirmar_conflito', 'Use true somente após o cliente confirmar explicitamente que deseja agendar mesmo com conflito de horário; caso contrário false', 'boolean', false) }}",
+            "confirmar_conflito": "={{ false }}",
             "telefone": "={{ $('Normalizar mensagem').first().json.telefone }}",
             "telefone_alt": "={{ $('Normalizar mensagem').first().json.telefone_alt }}",
             "hoje": "={{ $('Normalizar mensagem').first().json.hoje }}",
@@ -994,7 +994,7 @@
           "__rl": true,
           "cachedResultName": "FINALZAP - Cancelar Assinatura Hotmart",
           "mode": "id",
-          "value": "c3Pv5Uvyx0lA2v48"
+          "value": "znbbpDSIEjKIIuYG"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -1218,6 +1218,77 @@
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 3000
+    },
+    {
+      "id": "a3c1e7f2-5b84-4d0e-9f61-2c7d8e4b1a01",
+      "name": "corrigir_movimentacao",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        3296,
+        496
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "tableId": "movimentacoes",
+        "dataToSend": "defineBelow",
+        "filterType": "string",
+        "filterString": "={{ 'id=eq.' + encodeURIComponent($fromAI('id_movimentacao','Campo id (uuid) do lançamento, obtido em consultar_movimentacoes')) + '&telefone=in.(' + $('Normalizar mensagem').first().json.telefone + ',' + $('Normalizar mensagem').first().json.telefone_alt + ')' }}",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "valor",
+              "fieldValue": "={{ $fromAI('valor','Valor final em reais, número com ponto decimal. Repita o atual se não mudar','number') }}"
+            },
+            {
+              "fieldId": "categoria",
+              "fieldValue": "={{ $fromAI('categoria','Categoria final. Repita a atual se não mudar') }}"
+            },
+            {
+              "fieldId": "descricao",
+              "fieldValue": "={{ $fromAI('descricao','Descrição final. Repita a atual se não mudar') }}"
+            },
+            {
+              "fieldId": "data",
+              "fieldValue": "={{ $fromAI('data','Data final AAAA-MM-DD. Repita a atual se não mudar') }}"
+            }
+          ]
+        },
+        "descriptionType": "manual",
+        "toolDescription": "Corrige uma receita ou despesa já registrada (valor, categoria, descrição ou data). Use o id de consultar_movimentacoes e envie os valores finais de todos os campos, repetindo os que não mudam. Retorna a linha corrigida; se não retornar nenhuma linha, nada foi alterado: não confirme a correção."
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "JrIUL3wJDDjKBQPB",
+          "name": "supabase pros"
+        }
+      }
+    },
+    {
+      "id": "b8d2f4a6-1c39-4e7b-8a05-6f9e3d2c7b02",
+      "name": "excluir_movimentacao",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        3424,
+        496
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "delete",
+        "tableId": "movimentacoes",
+        "filterType": "string",
+        "filterString": "={{ 'id=eq.' + encodeURIComponent($fromAI('id_movimentacao','Campo id (uuid) do lançamento, obtido em consultar_movimentacoes')) + '&telefone=in.(' + $('Normalizar mensagem').first().json.telefone + ',' + $('Normalizar mensagem').first().json.telefone_alt + ')' }}",
+        "descriptionType": "manual",
+        "toolDescription": "Exclui uma única receita ou despesa já registrada, pelo id de consultar_movimentacoes. Retorna a linha excluída; se não retornar nenhuma linha, nada foi excluído: não confirme a exclusão."
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "JrIUL3wJDDjKBQPB",
+          "name": "supabase pros"
+        }
+      }
     }
   ],
   "connections": {
@@ -1609,6 +1680,28 @@
           {
             "node": "Responder instabilidade",
             "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "corrigir_movimentacao": {
+      "ai_tool": [
+        [
+          {
+            "node": "Assistente FINALZAP",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "excluir_movimentacao": {
+      "ai_tool": [
+        [
+          {
+            "node": "Assistente FINALZAP",
+            "type": "ai_tool",
             "index": 0
           }
         ]

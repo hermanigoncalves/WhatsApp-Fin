@@ -93,6 +93,32 @@ test('n8n M11: valores do modelo entram codificados nos filtros PostgREST', () =
   assert.ok(txt.includes("'id=eq.' + encodeURIComponent("));
 });
 
+test('[R-002] n8n teste 30/11: corrigir e excluir lançamento existem, filtram por id e pelo telefone do webhook', () => {
+  for (const [nome, op] of [['corrigir_movimentacao', 'update'], ['excluir_movimentacao', 'delete']]) {
+    const p = no(nome).parameters;
+    assert.equal(p.tableId, 'movimentacoes', nome);
+    assert.equal(p.operation, op, nome);
+    assert.match(p.filterString, /^=\{\{ 'id=eq\.' \+ encodeURIComponent\(\$fromAI\('id_movimentacao'/, nome);
+    assert.ok(p.filterString.includes("'&telefone=in.(' + $('Normalizar mensagem').first().json.telefone + ','"), nome);
+    assert.equal(fluxo.connections[nome].ai_tool[0][0].node, 'Assistente FINALZAP');
+  }
+  const campos = no('corrigir_movimentacao').parameters.fieldsUi.fieldValues.map((f: { fieldId: string }) => f.fieldId);
+  assert.deepEqual(campos, ['valor', 'categoria', 'descricao', 'data']);
+});
+
+test('n8n teste 30/11: prompt cobre conta avulsa, relatório, data do pagamento e próximo vencimento', () => {
+  const sm = no('Assistente FINALZAP').parameters.options.systemMessage;
+  assert.match(sm, /nunca "conta fixa"/);
+  assert.match(sm, /🟢 \*Total de receitas:\*/);
+  assert.match(sm, /🔴 \*Total de despesas:\*/);
+  assert.match(sm, /💰 \*Saldo disponível:\* campo saldo de saldo_total/);
+  assert.match(sm, /campo pago_em/);
+  assert.match(sm, /campo proxima_execucao/);
+  assert.match(sm, /lembrete está programado/);
+  assert.equal(no('consultar_contas_a_pagar').parameters.tableId, 'vw_contas_previstas');
+  assert.match(no('cadastrar_conta_a_pagar').parameters.toolDescription, /Não é conta fixa/);
+});
+
 // Formatos copiados do histórico de webhooks da Hotmart (v2.0.0), com dados pessoais trocados.
 const APROVADA = {
   id: '89e96388-0a94-4775-adf5-285fb77a8904',
