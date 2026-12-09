@@ -202,6 +202,8 @@ describe('Regras puras e fluxos n8n da Agenda', () => {
       assert.ok(no, nome);
       const filtro = no.parameters.filterString as string;
       assert.match(filtro, /id=eq\./, nome);
+      assert.match(filtro, /titulo=eq\./, nome);
+      assert.match(filtro, /titulo_original/, nome);
       assert.match(filtro, /encodeURIComponent/, nome);
       assert.match(filtro, /telefone=in\.\(/, nome);
       assert.match(filtro, /status=eq\.agendado/, nome);
@@ -230,6 +232,7 @@ describe('Regras puras e fluxos n8n da Agenda', () => {
     assert.match(idem.fieldValue, /wa:/);
     assert.match(idem.fieldValue, /message_id/);
   });
+
 });
 
 describe('Banco de dados e RLS de compromissos (PGlite)', { skip: !PGliteCtor && 'pglite não instalado' }, () => {

@@ -210,7 +210,7 @@
         "tableId": "compromissos",
         "dataToSend": "defineBelow",
         "filterType": "string",
-        "filterString": "={{ 'id=eq.' + encodeURIComponent($fromAI('id_compromisso', 'Campo id (uuid) do compromisso obtido em consultar_compromissos', 'string')) + '&telefone=in.(' + $('Quando chamado pelo FINALZAP').first().json.telefone + ',' + $('Quando chamado pelo FINALZAP').first().json.telefone_alt + ')&status=eq.agendado' }}",
+        "filterString": "={{ 'id=eq.' + encodeURIComponent($fromAI('id_compromisso', 'Campo id (uuid) do compromisso obtido em consultar_compromissos', 'string')) + '&titulo=eq.' + encodeURIComponent($fromAI('titulo_original', 'Título EXATO do compromisso que o usuário pediu para remarcar, copiado de consultar_compromissos', 'string')) + '&telefone=in.(' + $('Quando chamado pelo FINALZAP').first().json.telefone + ',' + $('Quando chamado pelo FINALZAP').first().json.telefone_alt + ')&status=eq.agendado' }}",
         "fieldsUi": {
           "fieldValues": [
             {
@@ -228,7 +228,7 @@
           ]
         },
         "descriptionType": "manual",
-        "toolDescription": "Remarca data e horário de um compromisso agendado usando sempre fuso -03:00. Consulte consultar_compromissos antes para obter o id exato. Se retornar CONFLITO_HORARIO, informe o conflito e peça outro horário. Se não retornar linha, o compromisso não existe ou já foi cancelado/concluído."
+        "toolDescription": "Remarca data e horário de um compromisso agendado usando sempre fuso -03:00. Consulte consultar_compromissos antes e informe o id e titulo_original exatos da mesma linha escolhida (o título deve corresponder literalmente). O filtro impede trocar compromissos com títulos diferentes. Se retornar CONFLITO_HORARIO, informe o conflito e peça outro horário. Se não retornar linha, o compromisso não existe, o título não confere ou já foi cancelado/concluído."
       },
       "id": "ag-tool-reschedule-01",
       "name": "remarcar_compromisso",
@@ -252,7 +252,7 @@
         "tableId": "compromissos",
         "dataToSend": "defineBelow",
         "filterType": "string",
-        "filterString": "={{ 'id=eq.' + encodeURIComponent($fromAI('id_compromisso', 'Campo id (uuid) do compromisso obtido em consultar_compromissos', 'string')) + '&telefone=in.(' + $('Quando chamado pelo FINALZAP').first().json.telefone + ',' + $('Quando chamado pelo FINALZAP').first().json.telefone_alt + ')&status=eq.agendado' }}",
+        "filterString": "={{ 'id=eq.' + encodeURIComponent($fromAI('id_compromisso', 'Campo id (uuid) do compromisso obtido em consultar_compromissos', 'string')) + '&titulo=eq.' + encodeURIComponent($fromAI('titulo_original', 'Título EXATO do compromisso que o usuário pediu para cancelar, copiado de consultar_compromissos', 'string')) + '&telefone=in.(' + $('Quando chamado pelo FINALZAP').first().json.telefone + ',' + $('Quando chamado pelo FINALZAP').first().json.telefone_alt + ')&status=eq.agendado' }}",
         "fieldsUi": {
           "fieldValues": [
             {
@@ -262,7 +262,7 @@
           ]
         },
         "descriptionType": "manual",
-        "toolDescription": "Cancela um compromisso agendado (muda status para cancelado). Consulte consultar_compromissos antes para obter o id exato. Se não retornar linha, o compromisso já estava cancelado ou não foi encontrado."
+        "toolDescription": "Cancela um compromisso agendado (muda status para cancelado). Consulte consultar_compromissos antes e informe o id e titulo_original exatos da mesma linha escolhida. Se não retornar linha, o compromisso já estava cancelado, não foi encontrado ou o título não confere."
       },
       "id": "ag-tool-cancel-01",
       "name": "cancelar_compromisso",
