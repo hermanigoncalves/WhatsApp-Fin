@@ -768,9 +768,14 @@ async function runFrontendSuite() {
         await userPage.locator('#agenda-inicio').fill('10:00');
         await userPage.getByRole('button', { name: 'Agendar', exact: true }).click();
 
-        // Assert R-005 conflict detection blocks direct save and displays 'Conflito de horário detectado'
+        // R-005: conflito bloqueia o salvamento; não há opção para forçar sobreposição.
         await userPage.getByText('Conflito de horário detectado').waitFor();
-        await userPage.getByRole('button', { name: 'Agendar mesmo assim' }).click();
+        assert.equal(await userPage.getByRole('button', { name: 'Agendar mesmo assim' }).count(), 0);
+        assert.equal(await userPage.getByText('[RE] Reunião Sobreposta').count(), 0);
+
+        // Um horário livre continua permitindo criar o compromisso.
+        await userPage.locator('#agenda-inicio').fill('11:00');
+        await userPage.getByRole('button', { name: 'Agendar', exact: true }).click();
 
         await userPage.getByText('[RE] Reunião Sobreposta').waitFor();
 
