@@ -41,6 +41,7 @@ const cadeia = [
   '20261208000001_waha_event_dedup.sql',
   '20261209000001_atualizar_recorrente_whatsapp.sql',
   '20261209000002_waha_pedeai_credentials.sql',
+  '20261210112419_backup_diario.sql',
 ];
 
 let PGlite;
@@ -87,7 +88,23 @@ describe('Banco limpo: schema mestre + RPCs + RLS', { skip: !PGlite && 'pglite n
     for (const f of posHardening) await db.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
     await db.exec(fs.readFileSync(path.join(dir, posHardening.at(-1)), 'utf8'));
     const t = await q(`select count(*)::int c from pg_tables where schemaname='public'`);
-    assert.equal(t[0].c, 15);
+    assert.equal(t[0].c, 16);
+  });
+
+  it('[R-009] [R-011] controle de backup é privado, único por dia e não aceita sucesso vazio', async () => {
+    await db.exec('set role anon');
+    await assert.rejects(q('select * from public.backup_execucoes'), /permission denied/);
+    await db.exec('set role authenticated');
+    await assert.rejects(q('select * from public.backup_execucoes'), /permission denied/);
+    await db.exec('set role service_role');
+    await q("insert into public.backup_execucoes(projeto,dia,status,lease_token) values ('xtpdfqvjffpukiwqciso','2026-12-10','executando',gen_random_uuid())");
+    await q("insert into public.credenciais_servico(chave,valor) values('SUPABASE_BACKUP_TOKEN','enc:ficticio') on conflict(chave) do update set valor=excluded.valor");
+    assert.equal((await q("select chave from public.credenciais_servico where chave='SUPABASE_BACKUP_TOKEN'"))[0].chave,'SUPABASE_BACKUP_TOKEN');
+    await assert.rejects(q("insert into public.backup_execucoes(projeto,dia,status,lease_token) values ('xtpdfqvjffpukiwqciso','2026-12-10','executando',gen_random_uuid())"), /duplicate key/);
+    await assert.rejects(q("update public.backup_execucoes set status='concluido'"), /check constraint/);
+    await assert.rejects(q("update public.backup_execucoes set status='concluido',arquivo_id='arquivo',finalizado_em=now(),tamanho=NULL,md5='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'"), /check constraint/);
+    await assert.rejects(q("update public.backup_execucoes set status='concluido',arquivo_id='arquivo',finalizado_em=now(),tamanho=100,md5=NULL"), /check constraint/);
+    await db.exec('reset role');
   });
 
   it('deduplicação WAHA: primeira mensagem nova, repetida bloqueada e expirada aceita novamente', async () => {

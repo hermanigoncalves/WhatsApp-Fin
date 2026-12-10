@@ -278,6 +278,8 @@ async function attachSupabaseContextMock(context, state, options = {}) {
           configurada: Boolean(body.valor),
           final: body.valor ? String(body.valor).slice(-4) : null,
         };
+      } else {
+        state.credenciais.push({chave:body.chave,configurada:Boolean(body.valor),final:body.valor?String(body.valor).slice(-4):null});
       }
     }
     await route.fulfill({
@@ -887,6 +889,16 @@ async function runFrontendSuite() {
         // Navigate to Tokens / Uso tab
         await adminPage.goto(`${BASE_URL}/admin?aba=tokens`, { waitUntil: 'networkidle' });
         await adminPage.getByText('Credenciais dos serviços').waitFor();
+        const tokenBackup = adminPage.getByLabel('Supabase: token administrativo para backup', { exact: true });
+        await tokenBackup.waitFor();
+        assert.equal(await tokenBackup.getAttribute('type'), 'password');
+        await tokenBackup.fill('token-ficticio-qa-1234');
+        const salvarToken = adminPage.waitForRequest(r => r.url().endsWith('/api/admin/credenciais') && r.method()==='PUT');
+        await tokenBackup.locator('..').getByRole('button', {name:'Salvar',exact:true}).click();
+        assert.deepEqual((await salvarToken).postDataJSON(),{chave:'SUPABASE_BACKUP_TOKEN',valor:'token-ficticio-qa-1234'});
+        await adminPage.getByPlaceholder('Supabase: token administrativo para backup (configurada, termina em 1234)',{exact:true}).waitFor();
+        assert.equal(await tokenBackup.inputValue(),'');
+        await adminPage.screenshot({ path: path.join(SCREENSHOT_DIR, 'TC010-admin-token-backup.png'), fullPage: true });
         await adminPage.getByText('OpenAI: gasto real do mês atual').waitFor();
 
         // Navigate to Custos Fixos tab

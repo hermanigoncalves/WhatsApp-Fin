@@ -808,10 +808,11 @@ export default function Administrador() {
             <CardHeader><CardTitle>Credenciais dos serviços</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               <p className="text-xs text-slate-500">
-                Cole aqui as chaves para o painel buscar os custos reais. Ficam guardadas só no servidor e nunca são exibidas de volta.
+                As chaves ficam protegidas no servidor e nunca são exibidas de volta. O token de backup deve ter acesso ao projeto FinalZap, à leitura do banco e às Edge Functions.
               </p>
               {([
                 ['OPENAI_ADMIN_KEY', 'OpenAI: chave admin (sk-admin-...)'],
+                ['SUPABASE_BACKUP_TOKEN', 'Supabase: token administrativo para backup'],
               ] as const).map(([chave, rotulo]) => {
                 const atual = credenciais.find((c) => c.chave === chave);
                 const valor = credValores[chave] || '';
