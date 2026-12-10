@@ -41,3 +41,23 @@ Mensagens de áudio transcritas seguem para o mesmo agente de agenda que mensage
 O cancelamento de assinatura pelo WhatsApp usa o sub-workflow dedicado (`cancelar_assinatura`) com `telefone` e `telefone_alt` vindos exclusivamente do webhook (`R-002`), exige confirmação explícita em 2 etapas (`confirmacao_explicita = true`), chama `POST /payments/api/v1/subscriptions/{subscriber_code}/cancel` na Hotmart (`send_mail: true`) com credencial dedicada (sem segredos no JSON) e só atualiza `assinaturas.status = 'Cancelado'` (preservando `data_vencimento` e `ultimo_evento_em`) e confirma sucesso ao cliente após a Hotmart confirmar efetivação.
 
 ## Arquitetura
+
+### R-009 Backup diário às 03h de Brasília sem sobreposição
+
+O backup usa o projeto FinalZap fixo e o dia em America/Sao_Paulo. Uma execução por projeto/dia controla retentativas e impede que uma confirmação antiga conclua uma tentativa nova.
+
+### R-010 Backup preserva dados e estrutura e falha se faltar componente
+
+A exportação lê os dados em um único snapshot SQL e preserva números grandes no JSON original. Inclui inventário e definições do banco, Edge Functions e arquivos do Storage. Erro de autorização, componente ausente, limite de tamanho ou contagem divergente impede a confirmação.
+
+### R-011 Sucesso de backup exige conferência do arquivo privado no Drive
+
+Sucesso só ocorre após a conferência de pasta, nome, tamanho e checksum do ZIP remoto no Drive da cliente. Receber o webhook ou gerar um arquivo local não confirma backup.
+
+### R-012 Ausência do backup diário gera alerta para os dois responsáveis
+
+Falha ou ausência de cópia confirmada após a janela diária gera alerta para os números configurados de Hermani e Sueli. O verificador de ausência deve rodar fora do workflow de geração; detectar queda de toda a instância requer um verificador externo ao n8n.
+
+### R-013 Restauração de backup é verificada fora da produção
+
+A restauração é exercitada com dados fictícios em ambiente isolado. Backup, credenciais e conteúdo exportado não são gravados no Git nem nos logs de execução; a rotina não apaga cópias antigas automaticamente.

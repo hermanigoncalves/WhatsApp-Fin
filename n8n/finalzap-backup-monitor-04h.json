@@ -1,0 +1,82 @@
+{
+  "name": "FINALZAP - Verificar backup 04h",
+  "nodes": [
+    {
+      "id": "81b50e8e-1460-4b6f-a90c-d3d7117b77cd",
+      "name": "Todos os dias às 4h de Brasília",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 4,
+              "triggerAtMinute": 0
+            }
+          ]
+        },
+        "misfirePolicy": "coalesce",
+        "misfireGraceSeconds": 3600
+      }
+    },
+    {
+      "id": "c18f49d1-8c7e-4b3e-95d8-a5a7b03a2bbf",
+      "name": "Conferir cópia e avisar responsáveis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://finalzap.vercel.app/api/internal/backup",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"action\":\"monitorar\"}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Todos os dias às 4h de Brasília": {
+      "main": [
+        [
+          {
+            "node": "Conferir cópia e avisar responsáveis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 960,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodeGroups": [],
+  "active": false,
+  "meta": {
+    "sourceWorkflowId": "RovVrsHPjjuaEuLd",
+    "estado": "rascunho: autenticação e cópia real pendentes"
+  }
+}

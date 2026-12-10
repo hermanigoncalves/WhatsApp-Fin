@@ -1,0 +1,82 @@
+{
+  "name": "FINALZAP - Backup diário 03h",
+  "nodes": [
+    {
+      "id": "9cf4f5bc-381f-403f-955b-9290ca652462",
+      "name": "Todos os dias às 3h de Brasília",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 3,
+              "triggerAtMinute": 0
+            }
+          ]
+        },
+        "misfirePolicy": "coalesce",
+        "misfireGraceSeconds": 3600
+      }
+    },
+    {
+      "id": "ee2f603e-f969-4ff2-8633-c545f87778a8",
+      "name": "Gerar e conferir backup",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://finalzap.vercel.app/api/internal/backup",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"action\":\"executar\"}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Todos os dias às 3h de Brasília": {
+      "main": [
+        [
+          {
+            "node": "Gerar e conferir backup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 960,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodeGroups": [],
+  "active": false,
+  "meta": {
+    "sourceWorkflowId": "8sjcWop4ynOxlQ7w",
+    "estado": "rascunho: autenticação e cópia real pendentes"
+  }
+}

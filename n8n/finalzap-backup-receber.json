@@ -1,0 +1,820 @@
+{
+  "name": "FINALZAP - Receber backup e salvar no Drive",
+  "nodes": [
+    {
+      "id": "e6fc36a8-8884-48f4-8d5a-30aab50d6ce1",
+      "name": "Receber backup do FinalZap",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "finalzap-backup-receber",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "903c44ea-2b81-4c31-acdc-e2875510e95d",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "yRtR2qbdChQoLGmV",
+          "name": "Convite"
+        }
+      }
+    },
+    {
+      "id": "15194ce1-c5e9-4846-af64-b9c8e26e9f4d",
+      "name": "Validar pacote recebido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        784
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b = $input.first().json.body;\nif (!b || b.manifest?.project !== 'xtpdfqvjffpukiwqciso' || b.manifest?.version !== 1 || !/^\\d{4}-\\d{2}-\\d{2}$/.test(b.manifest.day)) throw new Error('Pacote de backup inválido');\nif (!/^[a-f0-9-]{36}$/.test(b.id) || !/^[a-f0-9-]{36}$/.test(b.lease_token)) throw new Error('Identificação da execução inválida');\nfor (const k of ['tables','functions','triggers','policies','columns','constraints','indexes','views','types','sequences','schemas','extensions','grants','inventory']) if (!Array.isArray(b.banco?.[k])) throw new Error('Componente do banco ausente: '+k);\nif (!Array.isArray(b.edge_functions) || !Array.isArray(b.storage_objects) || !b.banco.tables.length || b.banco.tables.length !== b.manifest.tables || b.banco.inventory.length !== b.banco.tables.length || b.edge_functions.length !== b.manifest.edge_functions || b.storage_objects.length !== b.manifest.storage_objects) throw new Error('Contagem de componentes divergente');\nfor (const t of b.banco.tables) if (String(JSON.parse(t.rows_json).length) !== String(t.count)) throw new Error('Tabela truncada');\nconst content = JSON.stringify(b);\nif (Buffer.byteLength(content) > 3000000) throw new Error('Backup excede limite configurado');\nreturn [{json:{id:b.id,lease_token:b.lease_token,day:b.manifest.day,test:b.manifest.test === true,content}}];"
+      },
+      "notes": "Why Code: nós nativos considerados — validação de pacote aninhado, conteúdo binário ou integridade com múltiplos invariantes.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "2c179f7e-853f-4436-98d3-9298a30b6ed2",
+      "name": "Gerar arquivo JSON",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        496,
+        688
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "content",
+        "options": {
+          "fileName": "backup.json",
+          "encoding": "utf8"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "521afb6c-384b-42b1-8672-09c7922395e1",
+      "name": "Compactar backup em ZIP",
+      "type": "n8n-nodes-base.compression",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        608
+      ],
+      "parameters": {
+        "operation": "compress",
+        "binaryPropertyName": "data",
+        "outputFormat": "zip",
+        "fileName": "={{ ($('Validar pacote recebido').first().json.test ? 'TESTE-' : '') + 'finalzap-' + $('Validar pacote recebido').first().json.day + '.zip' }}",
+        "binaryPropertyOutput": "data"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "9086e480-d1f8-4974-bdb8-e5e389dd28d3",
+      "name": "Calcular hash do ZIP",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        944,
+        544
+      ],
+      "parameters": {
+        "action": "hash",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "type": "MD5",
+        "dataPropertyName": "zip_md5",
+        "encoding": "hex"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "5d5ebab3-1461-4d53-a97a-3ca40b50ce75",
+      "name": "Salvar ZIP no Drive da Sueli",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1392,
+        400
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "inputDataFieldName": "data",
+        "name": "={{ ($('Validar pacote recebido').first().json.test ? 'TESTE-' : '') + 'finalzap-' + $('Validar pacote recebido').first().json.day + '.zip' }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Igu5pyjm81BuHuvCGOgp-nmqms91Y3AM"
+        },
+        "options": {
+          "simplifyOutput": false,
+          "appPropertiesUi": {
+            "appPropertyValues": [
+              {
+                "key": "project",
+                "value": "xtpdfqvjffpukiwqciso"
+              },
+              {
+                "key": "backup_id",
+                "value": "={{ $('Validar pacote recebido').first().json.id }}"
+              }
+            ]
+          }
+        }
+      },
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "9w0lVM8bLC6Trw8r",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "79499fe1-a6e9-49f8-b9cb-4568ce11a50e",
+      "name": "Conferir arquivo no Google Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1616,
+        320
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + $json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name,parents,size,md5Checksum,shared,trashed,owners(emailAddress)"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "notes": "Why HTTP: Google Drive considerado — leitura completa dos metadados e checksum por ID.",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "9w0lVM8bLC6Trw8r",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "id": "f8a3a487-f2aa-47d5-9b4a-44bcbbee4b68",
+      "name": "Validar integridade e titular",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        256
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const f = $input.first().json;\nconst p = $('Validar pacote recebido').first().json;\nconst esperado = $('Medir ZIP nativo').first().json;\nconst name = (p.test ? 'TESTE-' : '')+'finalzap-'+p.day+'.zip';\nif (!f.id || f.name !== name || !f.parents?.includes('1Igu5pyjm81BuHuvCGOgp-nmqms91Y3AM') || f.shared !== false || f.trashed !== false || Number(f.size)!==esperado.size || f.md5Checksum!==esperado.md5 || !f.owners?.some(o=>o.emailAddress==='suelymirandasu@gmail.com')) throw new Error('Integridade ou destino do arquivo divergente');\nreturn [{json:{action:'confirmar',id:p.id,lease_token:p.lease_token,arquivo:f,expected:esperado,test:p.test}}];"
+      },
+      "notes": "Why Code: nós nativos considerados — validação de pacote aninhado, conteúdo binário ou integridade com múltiplos invariantes.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "be444962-33e2-47a4-b72f-3da893fef593",
+      "name": "É teste identificado",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2064,
+        176
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.test }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9e870e3c-9e4a-4a31-b91d-edcc32ace37e",
+      "name": "Responder arquivo conferido",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2512,
+        128
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:true,test:$('Validar integridade e titular').first().json.test,arquivo_id:$('Validar integridade e titular').first().json.arquivo.id} }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "4a3436c4-22e1-442d-b454-38330eb3b955",
+      "name": "Confirmar backup no FinalZap",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2288,
+        256
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://finalzap.vercel.app/api/internal/backup",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "yRtR2qbdChQoLGmV",
+          "name": "Convite"
+        }
+      }
+    },
+    {
+      "id": "970a3d14-d61e-46c8-a7e6-b4d459ba17bd",
+      "name": "Rejeitar pacote inválido",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        496,
+        880
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":false,\"error\":\"PACOTE_INVALIDO\"}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
+      "id": "d4c5fcde-bce1-424c-b2bd-2dc50d10ac6a",
+      "name": "Informar falha: GERAR_JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1500,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":false,\"error\":\"ARQUIVO_NAO_CONFIRMADO\",\"etapa\":\"GERAR_JSON\"}",
+        "options": {
+          "responseCode": 503
+        }
+      }
+    },
+    {
+      "id": "5347d796-fe78-48da-8c5c-602e76d2583e",
+      "name": "Informar falha: COMPACTAR_ZIP",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1500,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":false,\"error\":\"ARQUIVO_NAO_CONFIRMADO\",\"etapa\":\"COMPACTAR_ZIP\"}",
+        "options": {
+          "responseCode": 503
+        }
+      }
+    },
+    {
+      "id": "6a23dbaa-d7b8-46aa-9dba-e5d2b2765768",
+      "name": "Informar falha: CALCULAR_HASH",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1500,
+        400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":false,\"error\":\"ARQUIVO_NAO_CONFIRMADO\",\"etapa\":\"CALCULAR_HASH\"}",
+        "options": {
+          "responseCode": 503
+        }
+      }
+    },
+    {
+      "id": "572241c2-a732-4c73-9ff7-34dc8cbdf43d",
+      "name": "Informar falha: MEDIR_ZIP",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1500,
+        600
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:false,error:'ARQUIVO_NAO_CONFIRMADO',etapa:'MEDIR_ZIP',motivo:['ZIP_SEM_BINARIO','LEITURA_BINARIA_INDISPONIVEL','ZIP_VAZIO','HASH_ZIP_INVALIDO'].find(c=>String($json.error?.message ?? $json.error ?? '').includes(c)) ?? 'ERRO_INTERNO'} }}",
+        "options": {
+          "responseCode": 503
+        }
+      }
+    },
+    {
+      "id": "b0dfba2b-d211-4306-90b7-de197fbcf028",
+      "name": "Informar falha: UPLOAD_DRIVE",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1500,
+        800
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":false,\"error\":\"ARQUIVO_NAO_CONFIRMADO\",\"etapa\":\"UPLOAD_DRIVE\"}",
+        "options": {
+          "responseCode": 503
+        }
+      }
+    },
+    {
+      "id": "bc413cff-a6a7-469a-aa50-7b86a37fa107",
+      "name": "Informar falha: LER_DRIVE",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1500,
+        1000
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":false,\"error\":\"ARQUIVO_NAO_CONFIRMADO\",\"etapa\":\"LER_DRIVE\"}",
+        "options": {
+          "responseCode": 503
+        }
+      }
+    },
+    {
+      "id": "43347557-7f2c-4426-bdd3-711a204d713a",
+      "name": "Informar falha: VALIDAR_DRIVE",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1500,
+        1200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":false,\"error\":\"ARQUIVO_NAO_CONFIRMADO\",\"etapa\":\"VALIDAR_DRIVE\"}",
+        "options": {
+          "responseCode": 503
+        }
+      }
+    },
+    {
+      "id": "028eda9d-8234-49d9-84de-f3b1f9c5b176",
+      "name": "Informar falha: CONFIRMAR_CONTROLE",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1500,
+        1400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":false,\"error\":\"ARQUIVO_NAO_CONFIRMADO\",\"etapa\":\"CONFIRMAR_CONTROLE\"}",
+        "options": {
+          "responseCode": 503
+        }
+      }
+    },
+    {
+      "id": "0dba80fa-aada-4a5c-b23b-5ca94f9f3c13",
+      "name": "Juntar ZIP e checksum",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "numberInputs": 2
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "353f5f84-1006-47a5-a11f-06ecd1ed5e83",
+      "name": "Ler ZIP com nó nativo",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        1400,
+        0
+      ],
+      "parameters": {
+        "operation": "binaryToPropery",
+        "binaryPropertyName": "data",
+        "destinationKey": "zip_base64",
+        "options": {
+          "keepSource": "both"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "46e9be54-7e95-4867-bec6-e2bb31809415",
+      "name": "Medir ZIP nativo",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1600,
+        0
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ {size:Math.floor($json.zip_base64.length*3/4)-($json.zip_base64.endsWith('==')?2:($json.zip_base64.endsWith('=')?1:0)),md5:$('Calcular hash do ZIP').first().json.zip_md5} }}",
+        "includeOtherFields": true,
+        "include": "selected",
+        "includeFields": "zip_md5",
+        "options": {
+          "stripBinary": false
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "9536c69e-ac82-4c01-b28b-8aaa674bff69",
+      "name": "ZIP tem tamanho e hash válidos",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1800,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Number.isSafeInteger($json.size) && $json.size>0 && /^[a-f0-9]{32}$/.test($json.md5) && Boolean($binary?.data) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Receber backup do FinalZap": {
+      "main": [
+        [
+          {
+            "node": "Validar pacote recebido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar pacote recebido": {
+      "main": [
+        [
+          {
+            "node": "Gerar arquivo JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rejeitar pacote inválido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerar arquivo JSON": {
+      "main": [
+        [
+          {
+            "node": "Compactar backup em ZIP",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Informar falha: GERAR_JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compactar backup em ZIP": {
+      "main": [
+        [
+          {
+            "node": "Calcular hash do ZIP",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Juntar ZIP e checksum",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Informar falha: COMPACTAR_ZIP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular hash do ZIP": {
+      "main": [
+        [
+          {
+            "node": "Juntar ZIP e checksum",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Informar falha: CALCULAR_HASH",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Salvar ZIP no Drive da Sueli": {
+      "main": [
+        [
+          {
+            "node": "Conferir arquivo no Google Drive",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Informar falha: UPLOAD_DRIVE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir arquivo no Google Drive": {
+      "main": [
+        [
+          {
+            "node": "Validar integridade e titular",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Informar falha: LER_DRIVE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar integridade e titular": {
+      "main": [
+        [
+          {
+            "node": "É teste identificado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Informar falha: VALIDAR_DRIVE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "É teste identificado": {
+      "main": [
+        [
+          {
+            "node": "Responder arquivo conferido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirmar backup no FinalZap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmar backup no FinalZap": {
+      "main": [
+        [
+          {
+            "node": "Responder arquivo conferido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Informar falha: CONFIRMAR_CONTROLE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntar ZIP e checksum": {
+      "main": [
+        [
+          {
+            "node": "Ler ZIP com nó nativo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Informar falha: MEDIR_ZIP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler ZIP com nó nativo": {
+      "main": [
+        [
+          {
+            "node": "Medir ZIP nativo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Informar falha: MEDIR_ZIP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Medir ZIP nativo": {
+      "main": [
+        [
+          {
+            "node": "ZIP tem tamanho e hash válidos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Informar falha: MEDIR_ZIP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ZIP tem tamanho e hash válidos": {
+      "main": [
+        [
+          {
+            "node": "Salvar ZIP no Drive da Sueli",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Informar falha: MEDIR_ZIP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 180,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodeGroups": [
+    {
+      "id": "bf424e66-b394-40cd-8eee-37b5509fcacb",
+      "name": "Validar, arquivar e confirmar",
+      "nodeNames": [
+        "Validar pacote recebido",
+        "Gerar arquivo JSON",
+        "Compactar backup em ZIP",
+        "Calcular hash do ZIP",
+        "Salvar ZIP no Drive da Sueli",
+        "Conferir arquivo no Google Drive",
+        "Validar integridade e titular",
+        "É teste identificado",
+        "Responder arquivo conferido",
+        "Confirmar backup no FinalZap",
+        "Rejeitar pacote inválido",
+        "Informar falha: GERAR_JSON",
+        "Informar falha: COMPACTAR_ZIP",
+        "Informar falha: CALCULAR_HASH",
+        "Informar falha: MEDIR_ZIP",
+        "Informar falha: UPLOAD_DRIVE",
+        "Informar falha: LER_DRIVE",
+        "Informar falha: VALIDAR_DRIVE",
+        "Informar falha: CONFIRMAR_CONTROLE",
+        "Juntar ZIP e checksum",
+        "Ler ZIP com nó nativo",
+        "Medir ZIP nativo",
+        "ZIP tem tamanho e hash válidos"
+      ],
+      "description": "Leitura de arquivo por nós nativos, com preservação do ZIP e conferência remota. Conteúdo fora do histórico."
+    }
+  ],
+  "active": false,
+  "meta": {
+    "sourceWorkflowId": "jO3laaZX1YQ3ivG8",
+    "estado": "rascunho: autenticação e cópia real pendentes"
+  }
+}

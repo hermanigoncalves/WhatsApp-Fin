@@ -4,6 +4,9 @@
   "installCommand": "npm install",
   "framework": "vite",
   "functions": {
+    "api/internal/backup.ts": {
+      "maxDuration": 300
+    },
     "api/whatsapp/webhook.ts": {
       "maxDuration": 30
     },
