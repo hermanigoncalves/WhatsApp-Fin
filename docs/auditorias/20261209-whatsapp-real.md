@@ -651,7 +651,10 @@ Veredito: correções dos incidentes relatados aplicadas no n8n e no banco real 
 - Conferência SQL final: zero tabelas public sem RLS; zero recorrentes, contas pendentes ou compromissos agendados desta rodada. anon e authenticated sem UPDATE em vw_recorrentes_whatsapp.
 - Workflow temporário de limpeza arquivado. Workflows principal e agenda ativos, publicados e iguais aos rascunhos na última conferência.
 - A autorização do conector Supabase continua limitada a outros projetos; a migração foi concluída pela sessão autenticada do navegador.
-- Os arquivos do painel e da API foram validados localmente; esta auditoria não comprova um novo deploy desses arquivos na Vercel.
+- Publicação concluída em 10/12/2026: painel e API do commit c7306bf publicados na Vercel, deployment dpl_H9PhmoNfvKsav46VeHCRA76Wui1P, estado READY, domínio https://finalzap.vercel.app. Publicação feita a partir de uma cópia dos arquivos commitados, sem os backups locais dos workflows.
+- Configurada CREDENCIAIS_ENCRYPTION_KEY como segredo de produção, sem exibir seu valor. Antes da configuração, consulta real confirmou zero credenciais cifradas entre seis registros existentes, evitando substituir uma chave antiga necessária.
+- Conferência após a publicação: / e /login retornaram HTTP 200; /api/admin/waha-pedeai e /api/admin/credenciais retornaram HTTP 401 sem autenticação, como esperado. Esta conferência não representa um novo teste autenticado de todas as telas em produção; os 19 cenários de interface/API foram executados com dados simulados.
+- Código enviado à branch fix/modulo-admin no GitHub. A branch main não foi alterada; a publicação de produção foi feita pela CLI da Vercel.
 
 ### Evidências dos retestes após as correções
 
