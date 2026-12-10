@@ -64,6 +64,11 @@ export default function Administrador() {
   const [waha, setWaha] = useState<{ session?: string; status: string; me: { id?: string; pushName?: string } | null; qr: string | null; aviso?: string } | null>(null);
   const [wahaErro, setWahaErro] = useState<string | null>(null);
   const [wahaCarregando, setWahaCarregando] = useState(false);
+  const [pedeAiWaha, setPedeAiWaha] = useState<{ session?: string; status: string; me: { id?: string; pushName?: string } | null } | null>(null);
+  const [pedeAiErro, setPedeAiErro] = useState<string | null>(null);
+  const [pedeAiCarregando, setPedeAiCarregando] = useState(false);
+  const [pedeAiTelefone, setPedeAiTelefone] = useState('');
+  const [pedeAiMensagem, setPedeAiMensagem] = useState('Teste de conexão da instância PedeAI.');
   const wahaRef = useRef(waha);
   wahaRef.current = waha;
   const wahaCarregandoRef = useRef(wahaCarregando);
@@ -156,7 +161,7 @@ export default function Administrador() {
       setCredenciais(json.credenciais ?? []);
       setCredValores((v) => ({ ...v, [chave]: '' }));
       setCredMsg(`${valor ? 'Credencial salva.' : 'Credencial removida.'}${typeof json.erro === 'string' ? ` ${json.erro}` : ''}`);
-      void carregarOpenai();
+      if (chave === 'OPENAI_ADMIN_KEY') void carregarOpenai();
     } catch (e) {
       setCredMsg(e instanceof Error && e.message !== 'Falha na consulta.' ? e.message : 'Não foi possível salvar a credencial.');
     }
@@ -176,8 +181,39 @@ export default function Administrador() {
     }
   };
 
+  const consultarPedeAi = async () => {
+    setPedeAiCarregando(true);
+    setPedeAiErro(null);
+    try {
+      const json = await chamarApi('/api/admin/waha-pedeai');
+      setPedeAiWaha(json);
+    } catch (e) {
+      setPedeAiWaha(null);
+      setPedeAiErro(e instanceof Error && e.message !== 'Falha na consulta.' ? e.message : 'Não foi possível consultar o WAHA PedeAI.');
+    } finally {
+      setPedeAiCarregando(false);
+    }
+  };
+
+  const enviarTestePedeAi = async () => {
+    setPedeAiCarregando(true);
+    setPedeAiErro(null);
+    try {
+      await chamarApi('/api/admin/waha-pedeai', {
+        method: 'POST',
+        body: JSON.stringify({ phone: pedeAiTelefone, text: pedeAiMensagem }),
+      });
+      setPedeAiErro('Mensagem de teste enviada.');
+    } catch (e) {
+      setPedeAiErro(e instanceof Error && e.message !== 'Falha na consulta.' ? e.message : 'Não foi possível enviar a mensagem de teste.');
+    } finally {
+      setPedeAiCarregando(false);
+    }
+  };
+
   useEffect(() => {
     if (tab !== 'whatsapp') return;
+    void carregarCredenciais();
     void consultarWaha();
     const t = setInterval(() => {
       const s = wahaRef.current?.status;
@@ -813,6 +849,7 @@ export default function Administrador() {
         </>
       )}
       {tab === 'whatsapp' && (
+        <>
         <Card>
           <CardHeader><CardTitle>Conexão do WhatsApp</CardTitle></CardHeader>
           <CardContent className="space-y-4">
@@ -850,6 +887,54 @@ export default function Administrador() {
             </div>
           </CardContent>
         </Card>
+        <Card>
+          <CardHeader><CardTitle>Conexão do WhatsApp PedeAI</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-xs text-slate-500">
+              Configure esta instância separadamente da FinalZap. Os valores são enviados diretamente ao servidor, cifrados no banco e nunca exibidos de volta; não os cole nesta conversa.
+            </p>
+            {([
+              ['WAHA_PEDEAI_URL', 'URL da instância', 'https://meu-waha.xiekee.easypanel.host/'],
+              ['WAHA_PEDEAI_API_KEY', 'Chave API (WAHA)', 'Chave secreta'],
+              ['WAHA_PEDEAI_SESSION', 'Nome da sessão', 'PedeAI'],
+            ] as const).map(([chave, rotulo, placeholder]) => {
+              const atual = credenciais.find((c) => c.chave === chave);
+              const valor = credValores[chave] || '';
+              return (
+                <div key={chave} className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2 items-center">
+                  <input
+                    type={chave === 'WAHA_PEDEAI_API_KEY' ? 'password' : 'text'}
+                    autoComplete="off"
+                    aria-label={rotulo}
+                    placeholder={atual?.configurada ? `${rotulo} (configurada${atual.final ? `, termina em ${atual.final}` : ''})` : placeholder}
+                    value={valor}
+                    onChange={(e) => setCredValores({ ...credValores, [chave]: e.target.value })}
+                    className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-green-500 outline-none"
+                  />
+                  <Button type="button" size="sm" disabled={!valor.trim()} onClick={() => void salvarCredencial(chave, valor)}>Salvar</Button>
+                  <Button type="button" variant="outline" size="sm" disabled={!atual?.configurada} onClick={() => void salvarCredencial(chave, '')}>Remover</Button>
+                </div>
+              );
+            })}
+            {credMsg && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{credMsg}</p>}
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="button" variant="outline" size="sm" disabled={pedeAiCarregando} onClick={() => void consultarPedeAi()}>
+                {pedeAiCarregando ? 'Consultando...' : 'Verificar conexão'}
+              </Button>
+              {pedeAiWaha && <p className="text-sm text-slate-600 dark:text-slate-300">{STATUS_WAHA[pedeAiWaha.status] ?? pedeAiWaha.status} · sessão {pedeAiWaha.session}</p>}
+            </div>
+            {pedeAiErro && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{pedeAiErro}</p>}
+            <div className="grid grid-cols-1 gap-2 border-t border-slate-200 dark:border-slate-700 pt-4">
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">Enviar mensagem de teste</p>
+              <input type="tel" inputMode="numeric" autoComplete="off" aria-label="Telefone de destino" placeholder="Telefone com DDI e DDD, somente números" value={pedeAiTelefone} onChange={(e) => setPedeAiTelefone(e.target.value)} className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
+              <textarea aria-label="Mensagem de teste" value={pedeAiMensagem} onChange={(e) => setPedeAiMensagem(e.target.value)} maxLength={1500} className="w-full min-h-20 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
+              <Button type="button" size="sm" disabled={pedeAiCarregando || !pedeAiTelefone.trim() || !pedeAiMensagem.trim()} onClick={() => void enviarTestePedeAi()}>
+                {pedeAiCarregando ? 'Enviando...' : 'Enviar teste pelo PedeAI'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+        </>
       )}
       {tab === 'custos' && (
         <>

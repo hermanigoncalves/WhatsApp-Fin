@@ -3,7 +3,10 @@ import { validateJwtAuth } from '../auth/jwtAuth';
 import { clienteServico } from '../serverEnv';
 import { prepararLeitura } from './cifra';
 
-export const CHAVES_CREDENCIAL = ['OPENAI_ADMIN_KEY', 'WAHA_URL', 'WAHA_API_KEY', 'WAHA_WEBHOOK_SECRET', 'WAHA_WEBHOOK_URL', 'WAHA_SESSION'] as const;
+export const CHAVES_CREDENCIAL = [
+  'OPENAI_ADMIN_KEY', 'WAHA_URL', 'WAHA_API_KEY', 'WAHA_WEBHOOK_SECRET', 'WAHA_WEBHOOK_URL', 'WAHA_SESSION',
+  'WAHA_PEDEAI_URL', 'WAHA_PEDEAI_API_KEY', 'WAHA_PEDEAI_SESSION',
+] as const;
 export type ChaveCredencial = (typeof CHAVES_CREDENCIAL)[number];
 
 export async function lerCredencial(supabase: SupabaseClient, chave: ChaveCredencial): Promise<string | undefined> {
