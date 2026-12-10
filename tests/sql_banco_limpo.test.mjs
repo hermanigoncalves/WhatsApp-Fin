@@ -38,6 +38,9 @@ const cadeia = [
   '20261130000001_contas_previstas.sql',
   '20261130000002_recorrente_whatsapp_idempotente.sql',
   '20261207000001_compromissos_conflito_definitivo.sql',
+  '20261208000001_waha_event_dedup.sql',
+  '20261209000001_atualizar_recorrente_whatsapp.sql',
+  '20261209000002_waha_pedeai_credentials.sql',
 ];
 
 let PGlite;
@@ -81,11 +84,27 @@ describe('Banco limpo: schema mestre + RPCs + RLS', { skip: !PGlite && 'pglite n
     for (let rodada = 0; rodada < 2; rodada++) {
       for (const f of preHardening) await db.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
     }
-    for (let rodada = 0; rodada < 2; rodada++) {
-      for (const f of posHardening) await db.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
-    }
+    for (const f of posHardening) await db.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
+    await db.exec(fs.readFileSync(path.join(dir, posHardening.at(-1)), 'utf8'));
     const t = await q(`select count(*)::int c from pg_tables where schemaname='public'`);
-    assert.equal(t[0].c, 14);
+    assert.equal(t[0].c, 15);
+  });
+
+  it('deduplicação WAHA: primeira mensagem nova, repetida bloqueada e expirada aceita novamente', async () => {
+    await db.exec('set role service_role');
+    assert.equal(await rpc('registrar_evento_waha_dedup', 'msg-1', T, 24), true);
+    assert.equal(await rpc('registrar_evento_waha_dedup', 'msg-1', T, 24), false);
+    assert.equal(await rpc('registrar_evento_waha_dedup', 'msg-1', T12, 24), true, 'escopo também considera telefone');
+    assert.equal(await rpc('registrar_evento_waha_dedup', null, T, 24), true, 'sem ID não bloqueia a mensagem');
+    assert.equal((await q(`select count(*)::int c from public.waha_eventos_dedup`))[0].c, 2);
+
+    await q(`update public.waha_eventos_dedup set expira_em=now()-interval '1 second'
+             where telefone='${T}' and message_id='msg-1'`);
+    assert.equal(await rpc('registrar_evento_waha_dedup', 'msg-1', T, 24), true);
+
+    await db.exec('reset role; set role anon');
+    await assert.rejects(rpc('registrar_evento_waha_dedup', 'msg-anon', T, 24), /permission denied/i);
+    await db.exec('reset role');
   });
 
   it('normaliza telefone BR', async () => {
@@ -714,6 +733,31 @@ describe('Banco limpo: schema mestre + RPCs + RLS', { skip: !PGlite && 'pglite n
 
     await db.exec('set role authenticated');
     await assert.rejects(q('select * from public.vw_contas_previstas'), /permission denied/);
+    await db.exec('reset role');
+  });
+
+  it('reajuste programado preserva vencimentos e aplica valor só a partir do mês pedido', async () => {
+    await db.exec('reset role');
+    const tel = '5531990011234';
+    const [dates] = await q(`select
+      (date_trunc('month', timezone('America/Sao_Paulo', now())) + interval '1 month')::date::text inicio,
+      (date_trunc('month', timezone('America/Sao_Paulo', now())) + interval '1 month 9 days')::date::text primeiro,
+      (date_trunc('month', timezone('America/Sao_Paulo', now())) + interval '2 months')::date::text reajuste`);
+    const [r] = await q(`insert into public.lancamentos_recorrentes(telefone,tipo,valor,categoria,descricao,frequencia,dia_mes,proxima_execucao)
+      values('${tel}','despesa',1200,'Moradia','Aluguel reajuste QA','mensal',10,'${dates.primeiro}') returning id`);
+    await db.exec('set role service_role');
+    await q(`update public.vw_recorrentes_whatsapp set valor_futuro=1350,valor_futuro_a_partir='${dates.reajuste}' where id='${r.id}'`);
+    const previstas = await q(`select vencimento::text d,valor::float v from public.vw_contas_previstas where telefone='${tel}' order by vencimento`);
+    assert.equal(previstas[0].v,1200);
+    assert.ok(previstas.slice(1).every(x=>x.v===1350));
+    assert.ok(previstas.every(x=>x.d.endsWith('-10')));
+    await assert.rejects(q(`update public.vw_recorrentes_whatsapp set valor_futuro=-1 where id='${r.id}'`), /positivo/);
+    await q(`select public.processar_recorrente('${r.id}','${dates.inicio}')`);
+    const [conta] = await q(`select valor::float v from public.contas_a_pagar where telefone='${tel}' order by vencimento limit 1`);
+    assert.equal(conta.v,1200);
+    await q(`select public.processar_recorrente('${r.id}','${dates.reajuste}')`);
+    const geradas = await q(`select valor::float v from public.contas_a_pagar where telefone='${tel}' order by vencimento`);
+    assert.deepEqual(geradas.map(x=>x.v),[1200,1350]);
     await db.exec('reset role');
   });
 
