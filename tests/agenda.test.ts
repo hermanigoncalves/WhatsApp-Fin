@@ -96,7 +96,7 @@ describe('Regras puras e fluxos n8n da Agenda', () => {
     assert.doesNotMatch(inputs.telefone_alt, /\$fromAI/);
 
     const toolsAgenda = agendaWf.nodes.filter((n: { type: string }) => n.type === 'n8n-nodes-base.supabaseTool');
-    assert.equal(toolsAgenda.length, 4);
+    assert.equal(toolsAgenda.length, 5);
     for (const t of toolsAgenda) {
       const serializado = JSON.stringify(t.parameters);
       assert.match(serializado, /\$\('Quando chamado pelo FINALZAP'\)/, t.name);
@@ -203,8 +203,8 @@ describe('Regras puras e fluxos n8n da Agenda', () => {
       const filtro = no.parameters.filterString as string;
       assert.match(filtro, /id=eq\./, nome);
       assert.match(filtro, /titulo=eq\./, nome);
-      assert.match(filtro, /titulo_original/, nome);
-      assert.match(filtro, /encodeURIComponent/, nome);
+      assert.match(JSON.stringify(no.parameters.filterStringParameters), /titulo_original/, nome);
+      assert.doesNotMatch(filtro, /encodeURIComponent/, nome);
       assert.match(filtro, /telefone=in\.\(/, nome);
       assert.match(filtro, /status=eq\.agendado/, nome);
     }
@@ -224,7 +224,7 @@ describe('Regras puras e fluxos n8n da Agenda', () => {
   it('[R-007] áudio segue o mesmo fluxo do texto e agendamento envia idempotency_key wa:<msg>', () => {
     const mainWf = lerJson('n8n/finalzap-supabase.json');
     const agendaWf = lerJson('n8n/finalzap-agente-agenda.json');
-    assert.equal(mainWf.connections['Transcrever áudio']?.main?.[0]?.[0]?.node, 'Assistente FINALZAP');
+    assert.ok(alcancaveis(mainWf.connections, 'Transcrever áudio').has('Assistente FINALZAP'));
 
     const criar = agendaWf.nodes.find((n: { name: string }) => n.name === 'agendar_compromisso');
     const idem = criar.parameters.fieldsUi.fieldValues.find((f: { fieldId: string }) => f.fieldId === 'idempotency_key');

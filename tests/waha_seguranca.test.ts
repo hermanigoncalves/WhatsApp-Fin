@@ -206,7 +206,9 @@ describe('🔒 Segurança WAHA, n8n e sanitização de payload Hotmart', () => {
     assert.match(String(updOrc.parameters.filterString), /categoria=eq\.\$1/);
     assert.doesNotMatch(String(updOrc.parameters.filterString), /encodeURIComponent/);
     const params = updOrc.parameters.filterStringParameters as { values?: Array<{ value: string }> } | undefined;
-    assert.strictEqual(params?.values?.length, 1);
+    assert.strictEqual(params?.values?.length, 3);
+    assert.match(params?.values?.[1]?.value ?? '', /Normalizar mensagem/);
+    assert.match(params?.values?.[2]?.value ?? '', /Normalizar mensagem/);
   });
 
   it('nó "Enviar lembrete no WhatsApp" usa onError continueErrorOutput e conecta em "Registrar falha do lembrete"', () => {

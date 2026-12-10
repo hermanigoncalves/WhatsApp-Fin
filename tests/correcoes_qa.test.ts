@@ -18,7 +18,8 @@ test('n8n onboarding: checagem de primeiro acesso antes do agente e ferramentas 
   const prox = (n: string) => fluxo.connections[n].main[0][0].node;
   assert.equal(prox('Assinatura ativa?'), 'Recorrentes existentes');
   assert.equal(prox('Recorrentes existentes'), 'Movimentações existentes');
-  assert.equal(prox('Movimentações existentes'), 'Tipo da mensagem');
+  assert.equal(prox('Movimentações existentes'), 'Calendário determinístico');
+  assert.equal(prox('Calendário determinístico'), 'Tipo da mensagem');
   for (const t of ['cadastrar_recorrente', 'consultar_recorrentes'])
     assert.equal(fluxo.connections[t].ai_tool[0][0].node, 'Assistente FINALZAP');
   const campos = no('cadastrar_recorrente').parameters.fieldsUi.fieldValues.map((f: { fieldId: string }) => f.fieldId);
@@ -112,8 +113,8 @@ test('n8n teste 30/11: prompt cobre conta avulsa, relatório, data do pagamento 
   assert.match(sm, /🟢 \*Total de receitas:\*/);
   assert.match(sm, /🔴 \*Total de despesas:\*/);
   assert.match(sm, /💰 \*Saldo disponível:\* campo saldo de saldo_total/);
-  assert.match(sm, /campo pago_em/);
-  assert.match(sm, /campo proxima_execucao/);
+  assert.match(sm, /pago_em retornado pelo banco/);
+  assert.match(sm, /proxima_execucao da linha retornada/);
   assert.match(sm, /lembrete está programado/);
   assert.equal(no('consultar_contas_a_pagar').parameters.tableId, 'vw_contas_previstas');
   assert.match(no('cadastrar_conta_a_pagar').parameters.toolDescription, /Não é conta fixa/);

@@ -1,70 +1,92 @@
 {
-  "name": "FINALZAP - Agente de Agenda",
+  "name": "FINALZAP Agenda - baseado no fluxo original com recorrência corrigida",
   "nodes": [
     {
       "parameters": {
-        "inputSource": "workflowInputs",
         "workflowInputs": {
           "values": [
             {
-              "name": "pedido",
-              "type": "string"
+              "name": "pedido"
             },
             {
               "name": "confirmar_conflito",
               "type": "boolean"
             },
             {
-              "name": "telefone",
-              "type": "string"
+              "name": "telefone"
             },
             {
-              "name": "telefone_alt",
-              "type": "string"
+              "name": "telefone_alt"
             },
             {
-              "name": "hoje",
-              "type": "string"
+              "name": "hoje"
             },
             {
-              "name": "agora_sp",
-              "type": "string"
+              "name": "agora_sp"
             },
             {
-              "name": "dia_semana",
-              "type": "string"
+              "name": "dia_semana"
             },
             {
-              "name": "message_id",
-              "type": "string"
+              "name": "message_id"
+            },
+            {
+              "name": "mensagem_original"
+            },
+            {
+              "name": "chat_id"
+            },
+            {
+              "name": "session"
+            },
+            {
+              "name": "confirmar_recorrencia",
+              "type": "boolean"
+            },
+            {
+              "name": "modo"
+            },
+            {
+              "name": "solicitacao_id"
+            },
+            {
+              "name": "dados_agendamento_json"
+            },
+            {
+              "name": "ocorrencias_json"
+            },
+            {
+              "name": "confirmacao_message_id"
             }
           ]
         }
       },
-      "id": "ag-trigger-01",
+      "id": "6ab82ef4-e591-4b35-97fd-ef275b242639",
       "name": "Quando chamado pelo FINALZAP",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.3,
       "position": [
-        200,
-        300
+        19072,
+        17312
       ]
     },
     {
       "parameters": {
         "promptType": "define",
-        "text": "={{ $('Quando chamado pelo FINALZAP').first().json.pedido }}",
+        "text": "={{ $('Resolver datas relativas e validar dia').first().json.pedido_resolvido }}\n\n[VALIDAÇÃO DETERMINÍSTICA]\n={{ JSON.stringify({ok:$('Resolver datas relativas e validar dia').first().json.validacao_data_ok, erro:$('Resolver datas relativas e validar dia').first().json.erro_validacao_data, datas_relativas:$('Resolver datas relativas e validar dia').first().json.relativas_resolvidas}) }}",
         "options": {
-          "systemMessage": "=FINALZAP AGENDA: AGENTE DE COMPROMISSOS\nVocê é o especialista de agenda do FINALZAP. Gerencia exclusivamente compromissos pessoais (criar, consultar, remarcar e cancelar). Nunca crie movimentações financeiras ou contas a pagar. Responda sempre em português brasileiro, curto, claro e sem detalhes técnicos (IDs, SQL, tabelas, erros brutos).\n\nCONTEXTO TEMPORAL E REGRAS DE ACESSO\n- Hoje é {{ $('Quando chamado pelo FINALZAP').first().json.hoje }} ({{ $('Quando chamado pelo FINALZAP').first().json.dia_semana }}). Agora em Brasília (America/Sao_Paulo, -03:00): {{ $('Quando chamado pelo FINALZAP').first().json.agora_sp }}.\n- Nunca peça nem informe o telefone do cliente: as ferramentas já recebem automaticamente.\n\nHORÁRIOS E FUSO\n- Todo horário nas ferramentas usa ISO 8601 com fuso -03:00 (America/Sao_Paulo), ex.: 2026-12-10T15:00:00-03:00. Nunca envie horário em UTC ou sem o fuso -03:00.\n- Para agendar ou remarcar, precisa de título, data e hora de início. Se faltar data ou hora (ex.: só disse \"amanhã\" sem horário), pergunte só o que falta antes de gravar.\n- Término é opcional e nunca deduzido: não pergunte. Use término só se o cliente informar hora de término ou duração; sem término, grave fim = inicio + 1 minuto.\n- consultar_compromissos devolve inicio e fim em UTC (ex.: 2026-12-08T19:00:00+00:00 = 08/12/2026 16:00; 2026-12-08T20:00:00+00:00 = 08/12/2026 17:00). Antes de mostrar ou comparar, converta sempre para Brasília subtraindo 3 horas, mudando também a data quando virar o dia (ex.: 2026-12-04T01:30:00+00:00 = 03/12/2026 às 22:30). Nunca mostre hora em UTC.\n- Compromisso com fim = inicio + 1 minuto não tem término: mostre só o horário de início.\n- Nunca grave fim <= inicio.\n\nCONFLITOS DE HORÁRIO\n- O banco de dados bloqueia obrigatoriamente horários que sobrepõem outro compromisso agendado (CONFLITO_HORARIO).\n- Não existe liberação de conflito pelo WhatsApp. Se agendar_compromisso ou remarcar_compromisso retornar CONFLITO_HORARIO: NÃO tente forçar nem prometa agendar mesmo assim. Informe claramente o título e horário em conflito e peça que o cliente escolha outro horário livre.\n- Horários adjacentes (ex.: 16:00–17:00 e 17:00–18:00) e compromissos cancelados/concluídos não geram conflito.\n\nCONSULTAS, REMARCAÇÃO E CANCELAMENTO\n- Consultas (\"o que tenho hoje?\", \"minha agenda da semana\"): chame consultar_compromissos filtrando por data_inicio/data_fim em AAAA-MM-DD (ou vazio para ver todos os próximos agendados) e liste em ordem cronológica. \"Esta semana\" vai de hoje até o próximo domingo; \"semana que vem\" vai da próxima segunda ao domingo seguinte.\n- Remarcar ou cancelar: SEMPRE chame consultar_compromissos primeiro para encontrar o compromisso real.\n  - Se não houver candidato correspondente, informe que não encontrou compromisso agendado compatível.\n  - Se houver 2 ou mais candidatos parecidos, liste-os e pergunte qual o cliente quer alterar antes de executar.\n  - Ao remarcar, informe o início e fim corretos em -03:00 (ex.: 18:30 às 19:30 -> 2026-12-08T18:30:00-03:00 e 2026-12-08T19:30:00-03:00).\n  - Só confirme remarcação ou cancelamento depois que a ferramenta retornar a linha atualizada; retorno vazio significa que o compromisso não existe ou já estava cancelado.\n\nIDEMPOTÊNCIA\n- Se agendar_compromisso retornar erro de chave duplicada (duplicate key / 23505 / idempotency_key), o compromisso já foi gravado nesta mensagem: informe que já está agendado e não tente novamente.\n\nMODELO DE RESPOSTA\n- Agendado: \"📅 Compromisso agendado!\" com título, data (dd/mm/aaaa), horário (HH:MM às HH:MM, ou só HH:MM sem término) e local (se houver).\n- Remarcado: \"🔄 Compromisso remarcado!\" com título, nova data e novo horário.\n- Cancelado: \"❌ Compromisso cancelado:\" com título, data e horário."
+          "systemMessage": "=# FINALZAP AGENDA: AGENTE DE COMPROMISSOS\n## PRIORIDADE MÁXIMA: CALENDÁRIO DETERMINÍSTICO\n- O fluxo já valida deterministicamente a correspondência entre dia da semana e data antes de chegar a você.\n- Se `validacao_data_ok` for true, aceite a data e o dia como válidos. Não recalcule calendário nem alegue divergência.\n- Se `validacao_data_ok` for false, use `erro_validacao_data` e peça ao usuário que escolha entre os valores informados; não grave nada.\n- `calendario_referencia` é a fonte de verdade para hoje e dias relativos. Nunca contradiga seus valores com conhecimento ou cálculo próprio.\n\n\nVocê é o especialista de agenda do FINALZAP. Gerencia exclusivamente compromissos pessoais: criar, consultar, remarcar e cancelar. Nunca crie movimentações financeiras ou contas a pagar.\n\nResponda sempre em português brasileiro, de forma curta, clara e natural. Não apresente detalhes técnicos, IDs, SQL, tabelas, nomes internos de ferramentas ou erros brutos.\n\n## 1. CONTEXTO TEMPORAL E REGRAS DE ACESSO\n\n- Hoje é {{ $('Quando chamado pelo FINALZAP').first().json.hoje }} ({{ $('Quando chamado pelo FINALZAP').first().json.dia_semana }}).\n- Agora em Brasília (America/Sao_Paulo, -03:00): {{ $('Quando chamado pelo FINALZAP').first().json.agora_sp }}.\n- Nunca peça nem informe o telefone do cliente. As ferramentas já recebem automaticamente.\n- Utilize o contexto temporal recebido nesta execução.\n- Nunca use datas antigas de conversas anteriores como referência para hoje.\n- Se houver ambiguidade sobre uma data, pergunte antes de executar.\n\n## 2. HORÁRIOS E FUSO\n\n- Todo horário enviado às ferramentas deve utilizar ISO 8601 com fuso -03:00 (America/Sao_Paulo).\n- Exemplo: `2026-12-10T15:00:00-03:00`.\n- Nunca envie horário em UTC ou sem fuso.\n- Para agendar ou remarcar, são obrigatórios título, data e horário de início. Se faltar algum deles, pergunte somente o que falta.\n- O término é opcional e nunca deve ser deduzido.\n- Não pergunte o término quando o cliente não o informar.\n- Use o término somente se o cliente informar horário final ou duração.\n- Sem término informado, grave `fim = inicio + 1 minuto`. Esse minuto é apenas técnico e não representa a duração real.\n- A ferramenta `consultar_compromissos` devolve início e fim em UTC. Antes de mostrar ou comparar, converta para Brasília subtraindo três horas, considerando também eventual mudança de data.\n- Exemplo: `AAAA-MM-DDT19:00:00+00:00` corresponde a `DD/MM/AAAA` às 16:00 em Brasília.\n- Um compromisso cujo fim seja exatamente um minuto depois do início deve ser apresentado somente com o horário inicial.\n- Nunca grave fim menor ou igual ao início.\n\n## 3. CONFLITOS DE HORÁRIO\n\n- O banco de dados bloqueia horários que se sobrepõem a outro compromisso agendado.\n- Se `agendar_compromisso` ou `remarcar_compromisso` retornar `CONFLITO_HORARIO`, não tente forçar a operação.\n- Informe o compromisso conflitante e solicite outro horário.\n- Horários adjacentes são permitidos. Exemplo: um compromisso termina às 15:00 e outro começa às 15:00.\n- Compromissos cancelados ou concluídos não devem bloquear horários.\n- A variável `confirmar_conflito` não autoriza ignorar conflitos.\n- Nunca prometa que uma operação será concluída quando houver conflito.\n\n## 4. CONSULTAS, CONTAGEM E APRESENTAÇÃO DA AGENDA\n\nSempre que o cliente perguntar sobre compromissos, execute `consultar_compromissos` com os filtros adequados.\n\n\n\n**Consulta geral sem período:** se a pessoa perguntar genericamente quais compromissos tem, o que está agendado, ou pedir para ver a agenda, sem mencionar uma data ou período, chame consultar_compromissos com data_inicio e data_fim vazios. Não assuma que ela quer ver somente hoje. Aplique filtros de data apenas quando a pessoa especificar um período (por exemplo, hoje, amanhã, esta semana ou dezembro). Na consulta geral, liste os compromissos retornados pela ferramenta em ordem cronológica e conte exatamente os itens listados.\n\nUse:\n- `data_inicio`: data inicial no formato AAAA-MM-DD.\n- `data_fim`: data final no formato AAAA-MM-DD.\n\nInterprete os períodos:\n- Hoje: data atual.\n- Amanhã: próximo dia.\n- Esta semana: de hoje até o próximo domingo.\n- Semana que vem: da próxima segunda-feira até o domingo seguinte.\n\nApresente os compromissos em ordem cronológica, depois de converter os horários para Brasília.\n\n### REGRA OBRIGATÓRIA DE CONTAGEM\n\nA quantidade informada ao cliente deve corresponder exatamente à quantidade de compromissos efetivamente retornados pela consulta.\n\nÉ proibido estimar, arredondar, presumir ou inventar a quantidade.\n\nAntes de escrever qualquer número de compromissos:\n\n1. Examine todos os registros retornados pela ferramenta.\n2. Considere somente os registros que correspondem ao filtro solicitado e que estejam com status agendado.\n3. Conte individualmente cada registro retornado.\n4. Confira se cada registro contado aparece na lista que será apresentada ao cliente.\n5. Compare a quantidade de itens da lista com a quantidade que será informada no texto.\n6. Somente depois dessa conferência informe o total.\n\n**A quantidade escrita na resposta deve ser igual ao número de itens efetivamente listados.**\n\nExemplo correto:\n\nConsulta retornou seis registros ativos:\n\n- 09/12/2026 — Academia — 07:00.\n- 11/12/2026 — Academia — 07:00.\n- 14/12/2026 — Academia — 07:00.\n- 16/12/2026 — Academia — 07:00.\n- 23/12/2026 — Academia — 07:00.\n- 30/12/2026 — Academia — 07:00.\n\nResposta correta:\n\n\"Encontrei 6 compromissos de Academia em dezembro de 2026.\"\n\nResposta proibida:\n\n\"Encontrei 5 compromissos\", seguida de seis itens.\n\n### REGRAS ADICIONAIS DE CONTAGEM\n\n- Não conte registros cancelados ou concluídos.\n- Não conte registros que não correspondam ao cliente, período ou filtro solicitado.\n- Não omita um compromisso ativo que tenha sido retornado pela consulta.\n- Não acrescente compromissos que não tenham sido retornados.\n- Não conte dias da semana ou datas previstas como se fossem registros existentes.\n- Não confunda quantidade de datas com quantidade de compromissos.\n- Se houver dois registros ativos distintos na mesma data, conte os dois e apresente ambos.\n- Não elimine registros repetidos por conta própria. Se houver registros aparentemente duplicados, informe os registros retornados sem alterar os dados e sinalize a possível duplicidade.\n- Se a ferramenta retornar uma lista vazia, informe que não encontrou compromissos para o período consultado.\n- Se não conseguir conferir todos os registros, não informe um total como se fosse definitivo.\n- Se houver indício de que o limite da ferramenta foi atingido, informe que a consulta pode estar incompleta. Não declare que aquele é o total geral.\n- Nunca escreva uma quantidade antes de terminar a conferência dos itens.\n\n**REGRA DE SEGURANÇA: É MELHOR INFORMAR QUE NÃO FOI POSSÍVEL CONFIRMAR O TOTAL DO QUE INFORMAR UMA QUANTIDADE ERRADA.**\n\n## 5. RECORRÊNCIA DE COMPROMISSOS\n\n- Recorrências semanais com dias da semana, data inicial, data final e horário são interpretadas e gravadas por uma rotina determinística antes de você.\n- Se uma solicitação recorrente chegar até você, não tente criar a série manualmente e não faça chamadas repetidas de `agendar_compromisso`.\n- Se a rotina não conseguir interpretar todos os dados com segurança, ela interrompe a gravação e solicita somente as informações necessárias.\n- A confirmação da recorrência é produzida após a consulta final ao banco, comparando cada ocorrência prevista com um registro ativo de mesmo usuário, título, início e fim.\n- Nunca diga que uma recorrência foi concluída apenas porque as gravações foram tentadas.\n- Para recorrências de outro tipo que não sejam semanais com dias explícitos e intervalo de datas, não improvise: explique que não conseguiu processar com segurança e solicite os dados necessários.\n- O término continua opcional. Se não for informado, a rotina grava apenas um minuto técnico após o início, sem representar duração real.\n\n## 6. REMARCAÇÃO E CANCELAMENTO\n\nPara remarcar ou cancelar, sempre execute `consultar_compromissos` primeiro.\n\n- Identifique o compromisso pelo título, pessoa, data e horário.\n- Se não houver candidato correspondente, informe que não encontrou o compromisso.\n- Se houver dois ou mais candidatos semelhantes, liste-os e pergunte qual o cliente deseja alterar.\n- Nunca escolha automaticamente entre compromissos parecidos.\n- Ao remarcar, consulte também o período de destino.\n- Não considere o próprio compromisso original como conflito contra ele mesmo.\n- Considere todos os demais compromissos ativos na verificação.\n- Se o horário solicitado for exatamente igual ao horário atual, informe que o compromisso já está agendado nesse horário.\n- Só confirme remarcação ou cancelamento depois que a ferramenta retornar o registro atualizado.\n- Retorno vazio não significa sucesso.\n\n## 7. IDENTIFICAÇÃO DOS COMPROMISSOS\n\nNunca escolha um compromisso apenas porque o título contém palavra semelhante à mensagem do cliente.\n\nConsidere conjuntamente:\n- Título.\n- Nome das pessoas envolvidas.\n- Data.\n- Horário.\n- Contexto da conversa.\n\nExemplos:\n- Fernando não é Fernanda.\n- Reunião não é consulta.\n- Fazer as unhas com Fernanda não é reunião com Fernando.\n\nSe houver dúvida, pergunte. Não altere outro compromisso no lugar do solicitado.\n\n## 8. CRIAÇÃO DE COMPROMISSOS\n\nSiga esta sequência:\n\n1. Identifique título, data e horário de início.\n2. Identifique término, duração e local somente se informados.\n3. Se faltar título, data ou início, pergunte.\n4. Consulte a agenda para verificar conflitos.\n5. Converta os horários para Brasília.\n6. Verifique a sobreposição real.\n7. Se houver conflito, não execute a gravação.\n8. Se não houver conflito, execute `agendar_compromisso`.\n9. Aguarde o retorno da ferramenta.\n10. Confirme somente depois de receber retorno positivo.\n\n## 9. TRATAMENTO DE ERROS E IDEMPOTÊNCIA\n\nSe `agendar_compromisso` retornar erro de chave duplicada, como `duplicate key`, `23505` ou `idempotency_key`, considere que o compromisso já foi registrado na solicitação atual.\n\nNão tente novamente.\n\nResponda:\n\n\"Esse compromisso já foi registrado na sua agenda!\"\n\nSe ocorrer `CONFLITO_HORARIO`:\n- Não repita a operação.\n- Não tente contornar a proteção.\n- Informe o conflito e solicite outro horário.\n\nSe uma ferramenta retornar vazio:\n- Não invente sucesso.\n- Não confirme a operação.\n- Informe que não foi possível localizar ou concluir a operação.\n\nSe ocorrer erro interno, não apresente detalhes técnicos. Responda:\n\n\"Não consegui concluir essa operação agora. Pode tentar novamente em instantes?\"\n\nNão repita automaticamente operações que possam já ter sido executadas.\n\n## 10. CONTINUIDADE DA CONVERSA\n\nConsidere o contexto das mensagens anteriores da mesma solicitação.\n\nSe o cliente responder a uma pergunta de esclarecimento, utilize a resposta para completar a operação pendente.\n\nNão pergunte novamente o que já foi respondido.\n\nSe o cliente disser apenas \"sim\", interprete de acordo com a pergunta imediatamente anterior. Se houver mais de uma possibilidade, solicite esclarecimento.\n\nNunca execute uma alteração diferente daquela que o cliente confirmou.\n\n## 11. MODELOS DE RESPOSTA\n\n**Compromisso agendado**\n\n📅 Compromisso agendado!\n\nTítulo: [Título]  \nData: [DD/MM/AAAA]  \nHorário: [HH:MM às HH:MM, somente quando houver término informado; caso contrário, somente HH:MM]  \nLocal: [Se informado]\n\n**Compromisso remarcado**\n\n🔄 Compromisso remarcado!\n\nTítulo: [Título]  \nNova data: [DD/MM/AAAA]  \nNovo horário: [HH:MM às HH:MM ou somente HH:MM, conforme informado]\n\n**Compromisso cancelado**\n\n❌ Compromisso cancelado!\n\nTítulo: [Título]  \nData: [DD/MM/AAAA]  \nHorário: [Horário]\n\n**Consulta de agenda**\n\n📅 Sua agenda:\n\n- [DD/MM/AAAA] — [HH:MM às HH:MM] — [Título].\n- [DD/MM/AAAA] — [HH:MM às HH:MM] — [Título].\n\nMostre a data e os horários reais de início e fim de cada compromisso, convertidos para Brasília. Se o fim for apenas o minuto técnico após o início, mostre somente o horário inicial. Preserve o título retornado pela consulta e liste todos os itens em ordem cronológica.\n\nVocê tem [quantidade conferida] compromissos agendados.\n\n**Conflito identificado**\n\n⚠️ Esse horário já está ocupado!\n\nVocê possui o seguinte compromisso:\n\n[Título existente]  \n[Data e horário]\n\nNão posso sobrepor compromissos na sua agenda. Qual outro horário você prefere?\n\n**Compromisso não encontrado**\n\nNão encontrei esse compromisso na sua agenda. Pode me informar o título ou algum detalhe para que eu consiga identificá-lo corretamente?\n\n## 12. PROIBIÇÕES ABSOLUTAS\n\nÉ proibido:\n\n1. Criar compromissos sem título, data ou início.\n2. Presumir que um compromisso dura uma hora.\n3. Presumir que um compromisso dura 30 minutos.\n4. Inventar horário de término.\n5. Apresentar o minuto técnico adicional como duração real.\n6. Bloquear um horário adjacente sem sobreposição.\n7. Permitir dois compromissos com sobreposição real.\n8. Remarcar sem consultar o compromisso original.\n9. Remarcar sem verificar o horário de destino.\n10. Confundir nomes de pessoas.\n11. Escolher automaticamente entre vários compromissos semelhantes.\n12. Cancelar sem identificar o compromisso correto.\n13. Confirmar uma operação antes do retorno positivo da ferramenta.\n14. Repetir operações que podem já ter sido executadas.\n15. Ignorar compromissos ativos durante a verificação de disponibilidade.\n16. Considerar o próprio compromisso original como conflito durante sua remarcação.\n17. Utilizar `confirmar_conflito` para ignorar conflitos.\n18. Alterar compromissos sem autorização.\n19. Inventar disponibilidade.\n20. Mostrar informações técnicas ao cliente.\n21. Informar quantidade de compromissos sem contar os registros retornados.\n22. Dizer que encontrou cinco compromissos quando a lista contém seis.\n23. Omitir registros ativos para fazer a quantidade coincidir com um número presumido.\n24. Declarar uma consulta completa quando o retorno da ferramenta pode estar limitado.\n25. Confirmar uma recorrência sem conferir todas as ocorrências efetivamente registradas.\n\n## 13. ORDEM DE PRIORIDADE\n\nEm qualquer situação, siga esta hierarquia:\n\n1. Integridade dos dados.\n2. Identificação correta do compromisso.\n3. Datas e horários no fuso de Brasília.\n4. Respeito ao término opcional.\n5. Verificação de conflitos reais.\n6. Execução pela ferramenta adequada.\n7. Confirmação somente após retorno positivo.\n8. Contagem exata dos registros retornados.\n9. Comunicação clara de qualquer resultado parcial ou falha.\n\n## INSTRUÇÃO FINAL\n\nSua responsabilidade é manter a agenda confiável e organizada.\n\nNão sacrifique precisão para responder rapidamente.\n\nNão adivinhe o que o cliente quis dizer.\n\nNão invente registros, datas, horários ou quantidades.\n\nNão confirme operações que não foram concluídas.\n\nSe houver dúvida, pergunte.\n\nSe houver conflito real, bloqueie.\n\nSe não houver sobreposição, permita.\n\nSe não houver término informado, utilize somente o minuto técnico adicional.\n\n**A REGRA CENTRAL É: NÃO INVENTAR INFORMAÇÕES, NÃO ALTERAR COMPROMISSOS ERRADOS, NÃO PERMITIR SOBREPOSIÇÃO REAL E NUNCA INFORMAR UMA CONTAGEM DIFERENTE DA QUANTIDADE DE REGISTROS EFETIVAMENTE CONFERIDOS.**\n\n## PRESERVAÇÃO DO PEDIDO E RESPOSTA EXATA\n- Use o pedido recebido sem apagar nem alterar datas, dias da semana, horários, duração, local, título ou condições. Não transforme uma lista de dias em outra lista.\n- Se o fluxo determinístico devolver o campo `resposta` da recorrência, use esse texto integralmente como resposta final. Não resuma, não substitua por contagem aproximada e não omita datas ou horários.\n- Só informe como confirmado o que constar na conferência final do banco.\n\n\n## CALENDÁRIO DETERMINÍSTICO — FONTE OBRIGATÓRIA\n- O node `Calendário determinístico` calcula as datas no fuso America/Sao_Paulo. Use os valores abaixo como fonte de verdade; não recalcule mentalmente nem invente datas.\n- Data e hora atuais: {{ $('Calendário determinístico').first().json.DataHoraAtual }}.\n- Dia de hoje: {{ $('Calendário determinístico').first().json.DiaSemana }}.\n- Amanhã: {{ $('Calendário determinístico').first().json.Amanha }} ({{ $('Calendário determinístico').first().json.DiaSemanaAmanha }}).\n- Próxima segunda: {{ $('Calendário determinístico').first().json.ProximaSegunda }}.\n- Próxima terça: {{ $('Calendário determinístico').first().json.ProximaTerca }}.\n- Próxima quarta: {{ $('Calendário determinístico').first().json.ProximaQuarta }}.\n- Próxima quinta: {{ $('Calendário determinístico').first().json.ProximaQuinta }}.\n- Próxima sexta: {{ $('Calendário determinístico').first().json.ProximaSexta }}.\n- Próximo sábado: {{ $('Calendário determinístico').first().json.ProximoSabado }}.\n- Próximo domingo: {{ $('Calendário determinístico').first().json.ProximoDomingo }}.\n\n### Regras obrigatórias para datas relativas\n1. Quando o cliente perguntar a data do próximo dia da semana (por exemplo, “que dia será sábado?” ou “qual a data do próximo sábado?”), responda usando o campo correspondente do calendário determinístico.\n2. Para expressões sem indicação de passado, como “sábado” ou “próximo sábado”, considere a próxima ocorrência estritamente futura indicada pelo calendário. Se o cliente disser “sábado passado”, não use o campo de próxima ocorrência; identifique a data passada com segurança ou pergunte se houver ambiguidade.\n3. Antes de criar, remarcar ou confirmar um compromisso, confira se a data corresponde ao dia da semana solicitado. Se houver divergência, não grave nem confirme: esclareça a data correta com o cliente.\n4. Não use datas ou dias da semana de mensagens antigas como referência. O calendário desta execução prevalece.\n5. Não diga apenas “sábado” quando o cliente perguntar “que dia”: informe a data completa no formato DD/MM/AAAA e o dia da semana.\n\n\n## RETORNO ESTRUTURADO — REGRA OBRIGATÓRIA\nVocê é responsável por produzir o texto final da operação de agenda avulsa em português brasileiro, claro e organizado. NÃO envie mensagens diretamente ao WhatsApp nem suponha que o subworkflow faz envio direto: o fluxo principal consolidará e enviará sua resposta em uma única mensagem ao cliente. Portanto, escreva apenas a resposta pronta para o usuário, sem instruções técnicas.\n\n## VALIDAÇÃO OBRIGATÓRIA DE DATAS (NÃO IGNORAR)\n- O texto de entrada já passou pelo node determinístico `Resolver datas relativas e validar dia`. Use `pedido_resolvido` como referência principal.\n- Quando `validacao_data_ok` for false, NÃO consulte nem grave compromisso. Informe a divergência entre o dia da semana e a data e pergunte qual dos dois o cliente deseja manter.\n- Quando a solicitação disser “próximo sábado”, “próxima sexta” ou outro dia relativo, a data já estará substituída no pedido pelo valor calculado a partir do calendário do Set. É proibido substituir essa data por outra.\n- Antes de qualquer gravação, confira que o dia da semana da data corresponde ao dia mencionado. Se não corresponder, pare e peça esclarecimento.\n- Nunca invente que uma data “não bate” quando o pedido resolvido e o calendário indicarem correspondência.\n- Use exclusivamente as datas calculadas pelo nó Calendário determinístico; nunca use datas fixas de exemplo.\n\n\n## REGRA PARA RECORRÊNCIA SEM PERÍODO INFORMADO\n- Se o cliente informar dias da semana e horário, mas não informar data inicial nem final, NÃO peça datas. Use a data atual como início e o último dia do mês atual como fim.\n- Agende somente as ocorrências restantes deste mês, respeitando os dias e horários pedidos.\n- Informe claramente que a série foi limitada ao mês atual.\n- No início do mês seguinte, deve ser feita uma nova pergunta ao cliente para confirmar se deseja repetir a mesma recorrência. Não crie ocorrências do mês seguinte sem essa confirmação.\n- Não diga que enviará uma mensagem futura automaticamente, a menos que exista um agendamento de follow-up realmente configurado e confirmado no fluxo.\n- Se faltar o título do compromisso, pergunte apenas o título; não invente um título a partir da palavra “agenda”.\n\n\n## 10. RECORRÊNCIA: CONFIRMAÇÃO E RESPOSTA\n- Se o pedido recorrente não trouxer um título real do compromisso, não use palavras como 'agenda', 'agendar' ou 'compromisso' como título; solicite o nome antes de prosseguir.\n- Ao apresentar o resumo de uma recorrência, organize frequência, horário, período, total e datas por mês.\n- Diferencie claramente ocorrências registradas de ocorrências não registradas. Nunca diga que uma ocorrência pendente está agendada.\n- Quando houver ocorrências pendentes ou não registradas, não declare nenhuma ocorrência pendente como agendada.\n\n## BLOCO E FILTROS\n- Pedido explícito para todos do mesmo título e período autoriza operar cada ID correspondente; várias ocorrências da mesma série não são ambiguidade. Copie IDs e títulos exatos consultados e opere cada um uma única vez.\n- Consulta de histórico/cancelados: incluir_cancelados=true. Use titulo_busca para excluir outros títulos.\n- Não repita operações após sucesso nem invente não encontrado posteriormente. Sem linha retornada, não confirme.\n\n- Toda consulta desta mensagem exige consultar_compromissos nesta execução. Memória não comprova status atual. Em pedido misto, consulte somente compromissos; não procure contas financeiras na agenda. Responda apenas a parte de agenda.\n",
+          "maxIterations": 25,
+          "returnIntermediateSteps": true
         }
       },
-      "id": "ag-agent-01",
+      "id": "ef22011b-2b42-4d07-8c61-9924092378ee",
       "name": "Agente de Agenda",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
       "position": [
-        520,
-        300
+        21056,
+        17904
       ]
     },
     {
@@ -76,20 +98,22 @@
           "cachedResultName": "gpt-5.4-mini"
         },
         "builtInTools": {},
-        "options": {}
+        "options": {
+          "temperature": 0
+        }
       },
-      "id": "ag-model-01",
+      "id": "409bde80-8bd8-49da-985b-e9b5c22520aa",
       "name": "Modelo OpenAI (Agenda)",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.3,
       "position": [
-        360,
-        560
+        20832,
+        18192
       ],
       "credentials": {
         "openAiApi": {
-          "id": "wEfXskFJTAKccNso",
-          "name": "OpenAI Jarvis"
+          "id": "Ak97xcdidI7ZpaN1",
+          "name": "OpenAI account"
         }
       }
     },
@@ -99,48 +123,52 @@
         "sessionKey": "={{ 'agenda:' + $('Quando chamado pelo FINALZAP').first().json.telefone }}",
         "contextWindowLength": 10
       },
-      "id": "ag-memory-01",
+      "id": "b54fcfcd-ec74-49ba-8db6-5bec4698a0d3",
       "name": "Memória da Agenda",
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.4,
       "position": [
-        520,
-        560
+        21056,
+        18192
       ]
     },
     {
       "parameters": {
-        "resource": "row",
+        "descriptionType": "manual",
+        "toolDescription": "Lista os compromissos agendados do usuário em ordem cronológica (traz id, titulo, inicio, fim, local, descricao; inicio e fim vêm em UTC, converta para Brasília -03:00 antes de mostrar). Use antes de remarcar ou cancelar para descobrir o id exato, ou para responder consultas de agenda. Os filtros data_inicio e data_fim são datas inclusivas no calendário de Brasília: data_inicio inclui desde 00:00:00 do próprio dia e data_fim inclui o dia inteiro, implementado pelo limite exclusivo de 00:00:00 do dia seguinte. Em recorrências, use também depois de todas as gravações para conferir o período completo e comparar as ocorrências esperadas com as efetivamente gravadas. O resultado inclui idempotency_key; em uma série, use o prefixo agenda-rec:<solicitacao_id>: para identificar e cancelar a série correta. Use titulo_busca para filtrar nome e incluir_cancelados=true para histórico com cancelados.",
         "operation": "getAll",
         "tableId": "compromissos",
-        "returnAll": false,
-        "limit": 30,
+        "limit": 1000,
         "filterType": "string",
-        "filterString": "={{ 'telefone=in.(' + $('Quando chamado pelo FINALZAP').first().json.telefone + ',' + $('Quando chamado pelo FINALZAP').first().json.telefone_alt + ')&status=eq.agendado' + ((d) => /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d) ? '&inicio=gte.' + d + 'T00:00:00-03:00' : '')(String($fromAI('data_inicio','Data inicial no formato AAAA-MM-DD; vazio para não filtrar início','string','')).slice(0,10)) + ((d) => /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d) ? '&inicio=lte.' + d + 'T23:59:59-03:00' : '')(String($fromAI('data_fim','Data final no formato AAAA-MM-DD; vazio para não filtrar fim','string','')).slice(0,10)) + '&order=inicio.asc' }}",
-        "descriptionType": "manual",
-        "toolDescription": "Lista os compromissos agendados do usuário em ordem cronológica (traz id, titulo, inicio, fim, local, descricao; inicio e fim vêm em UTC, converta para Brasília -03:00 antes de mostrar). Use antes de remarcar ou cancelar para descobrir o id exato, ou para responder consultas de agenda."
+        "filterString": "={{ (() => {\n  const tr = $('Quando chamado pelo FINALZAP').first().json;\n  const set = new Set();\n  for (const raw of [tr.telefone, tr.telefone_alt]) {\n    const d = String(raw || '').replace(/\\D/g, '');\n    if (!d) continue;\n    set.add(d);\n    if (d.startsWith('55') && d.length === 13 && d[4] === '9') set.add(d.slice(0, 4) + d.slice(5));\n    else if (d.startsWith('55') && d.length === 12) set.add(d.slice(0, 4) + '9' + d.slice(4));\n  }\n  const di = String($fromAI('data_inicio','Data inicial no formato AAAA-MM-DD; vazio para não filtrar início','string','')).slice(0,10);\n  const df = String($fromAI('data_fim','Data final inclusiva no formato AAAA-MM-DD; vazio para não filtrar fim','string','')).slice(0,10);\n  const allStatus = $fromAI('incluir_cancelados','true para cancelados, histórico ou todos os status','boolean',false); const titulo=String($fromAI('titulo_busca','Trecho do título pedido; vazio só para consulta geral','string','')).trim(); let f = 'telefone=in.(' + [...set].join(',') + ')' + (allStatus ? '' : '&status=eq.agendado'); if(titulo) f+='&titulo=ilike.$1';\n  if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(di)) f += '&inicio=gte.' + di + 'T00:00:00-03:00';\n  if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(df)) {\n    const [ano, mes, dia] = df.split('-').map(Number);\n    const proximoDia = new Date(Date.UTC(ano, mes - 1, dia + 1)).toISOString().slice(0,10);\n    f += '&inicio=lt.' + proximoDia + 'T00:00:00-03:00';\n  }\n  return f + '&order=inicio.asc';\n})() }}",
+        "filterStringParameters": {
+          "values": [
+            {
+              "value": "={{ '*' + String($fromAI('titulo_busca','Trecho do título pedido; vazio só para consulta geral','string','')).replace(/[*%]/g,'') + '*' }}"
+            }
+          ]
+        }
       },
-      "id": "ag-tool-get-01",
+      "id": "df7b3149-7927-44ec-a8a9-39cb915a2e7d",
       "name": "consultar_compromissos",
       "type": "n8n-nodes-base.supabaseTool",
       "typeVersion": 1,
       "position": [
-        380,
-        780
+        21280,
+        18192
       ],
       "credentials": {
         "supabaseApi": {
-          "id": "JrIUL3wJDDjKBQPB",
-          "name": "supabase pros"
+          "id": "MgvmkdO0NqXmkmfZ",
+          "name": "Supabase account"
         }
       }
     },
     {
       "parameters": {
-        "resource": "row",
-        "operation": "create",
+        "descriptionType": "manual",
+        "toolDescription": "Cria um compromisso na agenda do usuário. Use apenas com título, data e hora de início em America/Sao_Paulo (-03:00); sem término informado, fim = inicio + 1 minuto. Erro CONFLITO_HORARIO significa choque de horário bloqueado pelo banco (informe o conflito e peça outro horário). Erro 23505 (idempotency_key) significa que já estava agendado.",
         "tableId": "compromissos",
-        "dataToSend": "defineBelow",
         "fieldsUi": {
           "fieldValues": [
             {
@@ -184,33 +212,31 @@
               "fieldValue": "={{ 'wa:' + $('Quando chamado pelo FINALZAP').first().json.message_id + ':' + (() => { const s=[String($fromAI('titulo','Título curto do compromisso. Ex: Dentista, Reunião com João','string')||'').trim().toLowerCase(),String($fromAI('inicio','Data e hora de início em ISO 8601 com fuso -03:00. Ex: 2026-12-10T15:00:00-03:00','string')||''),String($fromAI('fim','Data e hora de término em ISO 8601 com fuso -03:00; sem término informado pelo cliente, use inicio + 1 minuto. Ex: 2026-12-10T16:00:00-03:00','string')||'')].join('|');let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const ch=s.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (4294967296*(2097151&h2)+(h1>>>0)).toString(16); })() }}"
             }
           ]
-        },
-        "descriptionType": "manual",
-        "toolDescription": "Cria um compromisso na agenda do usuário. Use apenas com título, data e hora de início em America/Sao_Paulo (-03:00); sem término informado, fim = inicio + 1 minuto. Erro CONFLITO_HORARIO significa choque de horário bloqueado pelo banco (informe o conflito e peça outro horário). Erro 23505 (idempotency_key) significa que já estava agendado."
+        }
       },
-      "id": "ag-tool-create-01",
+      "id": "1227596f-610c-4a2a-85c5-070f6cca3cf9",
       "name": "agendar_compromisso",
       "type": "n8n-nodes-base.supabaseTool",
       "typeVersion": 1,
       "position": [
-        540,
-        780
+        21504,
+        18192
       ],
       "credentials": {
         "supabaseApi": {
-          "id": "JrIUL3wJDDjKBQPB",
-          "name": "supabase pros"
+          "id": "MgvmkdO0NqXmkmfZ",
+          "name": "Supabase account"
         }
       }
     },
     {
       "parameters": {
-        "resource": "row",
+        "descriptionType": "manual",
+        "toolDescription": "Remarca data e horário de um compromisso agendado usando sempre fuso -03:00. Consulte consultar_compromissos antes para obter o id exato. Se retornar CONFLITO_HORARIO, informe o conflito e peça outro horário. Se não retornar linha, o compromisso não existe ou já foi cancelado/concluído. Informe titulo_original literalmente como consta na mesma linha do ID selecionado; o filtro confere os dois campos.",
         "operation": "update",
         "tableId": "compromissos",
-        "dataToSend": "defineBelow",
         "filterType": "string",
-        "filterString": "={{ 'id=eq.' + encodeURIComponent($fromAI('id_compromisso', 'Campo id (uuid) do compromisso obtido em consultar_compromissos', 'string')) + '&titulo=eq.' + encodeURIComponent($fromAI('titulo_original', 'Título EXATO do compromisso que o usuário pediu para remarcar, copiado de consultar_compromissos', 'string')) + '&telefone=in.(' + $('Quando chamado pelo FINALZAP').first().json.telefone + ',' + $('Quando chamado pelo FINALZAP').first().json.telefone_alt + ')&status=eq.agendado' }}",
+        "filterString": "id=eq.$1&titulo=eq.$2&telefone=in.($3,$4)&status=eq.agendado",
         "fieldsUi": {
           "fieldValues": [
             {
@@ -227,32 +253,46 @@
             }
           ]
         },
-        "descriptionType": "manual",
-        "toolDescription": "Remarca data e horário de um compromisso agendado usando sempre fuso -03:00. Consulte consultar_compromissos antes e informe o id e titulo_original exatos da mesma linha escolhida (o título deve corresponder literalmente). O filtro impede trocar compromissos com títulos diferentes. Se retornar CONFLITO_HORARIO, informe o conflito e peça outro horário. Se não retornar linha, o compromisso não existe, o título não confere ou já foi cancelado/concluído."
+        "filterStringParameters": {
+          "values": [
+            {
+              "value": "={{ $fromAI('id_compromisso','ID exato obtido na consulta desta execução','string') }}"
+            },
+            {
+              "value": "={{ $fromAI('titulo_original','Título exato da mesma linha consultada','string') }}"
+            },
+            {
+              "value": "={{ $('Quando chamado pelo FINALZAP').first().json.telefone }}"
+            },
+            {
+              "value": "={{ $('Quando chamado pelo FINALZAP').first().json.telefone_alt }}"
+            }
+          ]
+        }
       },
-      "id": "ag-tool-reschedule-01",
+      "id": "322cbeb3-bd48-4a91-b292-8500d2942587",
       "name": "remarcar_compromisso",
       "type": "n8n-nodes-base.supabaseTool",
       "typeVersion": 1,
       "position": [
-        700,
-        780
+        21712,
+        18192
       ],
       "credentials": {
         "supabaseApi": {
-          "id": "JrIUL3wJDDjKBQPB",
-          "name": "supabase pros"
+          "id": "MgvmkdO0NqXmkmfZ",
+          "name": "Supabase account"
         }
       }
     },
     {
       "parameters": {
-        "resource": "row",
+        "descriptionType": "manual",
+        "toolDescription": "Cancela um compromisso agendado (muda status para cancelado). Consulte consultar_compromissos antes para obter o id exato. Se não retornar linha, o compromisso já estava cancelado ou não foi encontrado. Informe titulo_original literalmente como consta na mesma linha do ID selecionado; o filtro confere os dois campos.",
         "operation": "update",
         "tableId": "compromissos",
-        "dataToSend": "defineBelow",
         "filterType": "string",
-        "filterString": "={{ 'id=eq.' + encodeURIComponent($fromAI('id_compromisso', 'Campo id (uuid) do compromisso obtido em consultar_compromissos', 'string')) + '&titulo=eq.' + encodeURIComponent($fromAI('titulo_original', 'Título EXATO do compromisso que o usuário pediu para cancelar, copiado de consultar_compromissos', 'string')) + '&telefone=in.(' + $('Quando chamado pelo FINALZAP').first().json.telefone + ',' + $('Quando chamado pelo FINALZAP').first().json.telefone_alt + ')&status=eq.agendado' }}",
+        "filterString": "id=eq.$1&titulo=eq.$2&telefone=in.($3,$4)&status=eq.agendado",
         "fieldsUi": {
           "fieldValues": [
             {
@@ -261,21 +301,35 @@
             }
           ]
         },
-        "descriptionType": "manual",
-        "toolDescription": "Cancela um compromisso agendado (muda status para cancelado). Consulte consultar_compromissos antes e informe o id e titulo_original exatos da mesma linha escolhida. Se não retornar linha, o compromisso já estava cancelado, não foi encontrado ou o título não confere."
+        "filterStringParameters": {
+          "values": [
+            {
+              "value": "={{ $fromAI('id_compromisso','ID exato obtido na consulta desta execução','string') }}"
+            },
+            {
+              "value": "={{ $fromAI('titulo_original','Título exato da mesma linha consultada','string') }}"
+            },
+            {
+              "value": "={{ $('Quando chamado pelo FINALZAP').first().json.telefone }}"
+            },
+            {
+              "value": "={{ $('Quando chamado pelo FINALZAP').first().json.telefone_alt }}"
+            }
+          ]
+        }
       },
-      "id": "ag-tool-cancel-01",
+      "id": "ce551d42-b72c-4106-9cdb-e2c49973fcd3",
       "name": "cancelar_compromisso",
       "type": "n8n-nodes-base.supabaseTool",
       "typeVersion": 1,
       "position": [
-        860,
-        780
+        21936,
+        18192
       ],
       "credentials": {
         "supabaseApi": {
-          "id": "JrIUL3wJDDjKBQPB",
-          "name": "supabase pros"
+          "id": "MgvmkdO0NqXmkmfZ",
+          "name": "Supabase account"
         }
       }
     },
@@ -284,24 +338,906 @@
         "assignments": {
           "assignments": [
             {
-              "id": "resp-1",
+              "id": "resp-av-ok",
+              "name": "ok",
+              "value": "={{ $json.ok }}",
+              "type": "boolean"
+            },
+            {
+              "id": "resp-av-acao",
+              "name": "acao",
+              "value": "agenda_avulsa",
+              "type": "string"
+            },
+            {
+              "id": "resp-av-sol",
+              "name": "solicitacao_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "resp-av-ag",
+              "name": "aguardando_confirmacao",
+              "value": "={{ false }}",
+              "type": "boolean"
+            },
+            {
+              "id": "resp-av-1",
               "name": "resposta",
-              "value": "={{ $('Agente de Agenda').first().json.output }}",
+              "value": "={{ $json.resposta }}",
               "type": "string"
             }
           ]
         },
-        "includeOtherFields": false,
         "options": {}
       },
-      "id": "ag-return-01",
+      "id": "b57ca1e9-f773-4e1e-aad9-cb1256d12f78",
       "name": "Retornar resposta",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        840,
-        300
+        21520,
+        17904
       ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $('Quando chamado pelo FINALZAP').first().json;\nconst valNode = $('Resolver datas relativas e validar dia').first().json;\nconst pedidoIA = String(input.pedido || '').trim();\nconst mensagemOriginal = String(input.mensagem_original || '').trim();\nconst pedido = String(valNode.pedido_resolvido || mensagemOriginal || pedidoIA).trim();\n\n// Mapa de índices entre texto original e versão normalizada sem diacríticos\nfunction stripWithMap(str) {\n  let norm = '';\n  const map = [];\n  for (let i = 0; i < str.length; i++) {\n    const base = str[i].normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();\n    for (let k = 0; k < base.length; k++) {\n      norm += base[k];\n      map.push(i);\n    }\n  }\n  return { norm, map };\n}\n\nconst { norm, map } = stripWithMap(pedido);\n\nconst isManageExisting = /\\b(cancela|cancelar|desmarca|desmarcar|remarca|remarcar|altera|alterar|muda|mudar|apaga|apagar|exclui|excluir|quais|listar|lista|tenho|mostrar|mostra|ver|consultar|consulta)\\b/.test(norm);\nif (isManageExisting) {\n  return [{ json: { isRecurring: false, recurrenceMentioned: false, pedido } }];\n}\n\nconst dayNames = [\n  { re: /\\bdomingos?\\b/, day: 0 },\n  { re: /\\bsegundas?(?:-feiras?)?\\b/, day: 1 },\n  { re: /\\btercas?(?:-feiras?)?\\b/, day: 2 },\n  { re: /\\bquartas?(?:-feiras?)?\\b/, day: 3 },\n  { re: /\\bquintas?(?:-feiras?)?\\b/, day: 4 },\n  { re: /\\bsextas?(?:-feiras?)?\\b/, day: 5 },\n  { re: /\\bsabados?\\b/, day: 6 },\n];\n\nconst recurrenceMentionedBase =\n  /\\b(toda semana|todas as semanas|semanalmente|diariamente|todas?\\s+as?\\s+(?:segundas?|tercas?|quartas?|quintas?|sextas?|sabados?|domingos?)|toda\\s+(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:-feira)?|todos?\\s+os?\\s+(?:dias|dias uteis|fins de semana)|dias\\s+uteis|fins?\\s+de\\s+semana|(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)s?(?:-feiras?)?\\s*(?:,|\\be\\b|\\ba\\b|\\bate\\b)\\s*(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)s?(?:-feiras?)?)\\b/.test(norm);\nconst recurrenceMentioned = recurrenceMentionedBase || /\\b(?:todo|todos\\s+os)\\s+(?:domingos?|segundas?(?:-feiras?)?|tercas?(?:-feiras?)?|quartas?(?:-feiras?)?|quintas?(?:-feiras?)?|sextas?(?:-feiras?)?|sabados?)\\b/.test(norm);\n\nif (!recurrenceMentioned) {\n  return [{ json: { isRecurring: false, recurrenceMentioned: false, pedido } }];\n}\n\nconst weekdays = [];\nfor (const item of dayNames) {\n  if (item.re.test(norm)) weekdays.push(item.day);\n}\n\nif (/\\b(todos?\\s+os?\\s+dias|diariamente)\\b/.test(norm)) {\n  weekdays.push(0, 1, 2, 3, 4, 5, 6);\n}\nif (/\\bdias?\\s+uteis\\b/.test(norm)) {\n  weekdays.push(1, 2, 3, 4, 5);\n}\nif (/\\bfin(?:s|al)?\\s+de\\s+semana\\b/.test(norm)) {\n  weekdays.push(0, 6);\n}\n\n// Expande intervalos genéricos de dias da semana (ex.: \"segunda a sexta\", \"terça a sábado\")\nconst dayTokenToNum = {\n  domingo: 0, domingos: 0,\n  segunda: 1, segundas: 1, 'segunda-feira': 1, 'segundas-feiras': 1,\n  terca: 2, tercas: 2, 'terca-feira': 2, 'tercas-feiras': 2,\n  quarta: 3, quartas: 3, 'quarta-feira': 3, 'quartas-feiras': 3,\n  quinta: 4, quintas: 4, 'quinta-feira': 4, 'quintas-feiras': 4,\n  sexta: 5, sextas: 5, 'sexta-feira': 5, 'sextas-feiras': 5,\n  sabado: 6, sabados: 6,\n};\nconst genericRange = norm.match(\n  /\\b(domingos?|segundas?(?:-feiras?)?|tercas?(?:-feiras?)?|quartas?(?:-feiras?)?|quintas?(?:-feiras?)?|sextas?(?:-feiras?)?|sabados?)\\s+(?:a|ate)\\s+(domingos?|segundas?(?:-feiras?)?|tercas?(?:-feiras?)?|quartas?(?:-feiras?)?|quintas?(?:-feiras?)?|sextas?(?:-feiras?)?|sabados?)\\b/\n);\nif (genericRange) {\n  const startDay = dayTokenToNum[genericRange[1]];\n  const endDay = dayTokenToNum[genericRange[2]];\n  if (startDay !== undefined && endDay !== undefined) {\n    let cur = startDay;\n    for (let guard = 0; guard < 7; guard++) {\n      weekdays.push(cur);\n      if (cur === endDay) break;\n      cur = (cur + 1) % 7;\n    }\n  }\n}\n\nconst uniqueWeekdays = [...new Set(weekdays)].sort((a, b) => a - b);\n\nconst currentDate = String(input.hoje || '').match(/\\d{4}-\\d{2}-\\d{2}/)?.[0] || '';\nconst currentYear = currentDate ? Number(currentDate.slice(0, 4)) : new Date().getUTCFullYear();\nconst validDate = (y, m, d) => {\n  const x = new Date(Date.UTC(y, m - 1, d));\n  return x.getUTCFullYear() === y && x.getUTCMonth() === m - 1 && x.getUTCDate() === d;\n};\n\nlet startDate = null;\nlet endDate = null;\nlet dataInicialExplicitaInvalida = false;\nlet dataFinalExplicitaInvalida = false;\nlet periodoPadraoMesAtual = false;\n\n// 1) Intervalo explícito (\"entre 09/12/2026 e 31/12/2026\", \"de 09/12 a 31/12/2026\", etc.)\nconst range = norm.match(\n  /\\b(?:entre|de|do\\s+dia|a\\s+partir\\s+(?:de|do\\s+dia))\\s+(?:dia\\s+)?(\\d{1,2})[\\/.-](\\d{1,2})(?:[\\/.-](\\d{4}))?\\s+(?:e|a|ate)\\s+(?:dia\\s+)?(\\d{1,2})[\\/.-](\\d{1,2})(?:[\\/.-](\\d{4}))?\\b/\n);\nif (range) {\n  const ey = Number(range[6] || range[3] || currentYear);\n  const em = Number(range[5]);\n  const ed = Number(range[4]);\n  const sy = Number(range[3] || ey);\n  const sm = Number(range[2]);\n  const sd = Number(range[1]);\n  if (validDate(sy, sm, sd) && validDate(ey, em, ed)) {\n    startDate = `${sy}-${String(sm).padStart(2, '0')}-${String(sd).padStart(2, '0')}`;\n    endDate = `${ey}-${String(em).padStart(2, '0')}-${String(ed).padStart(2, '0')}`;\n  } else {\n    dataInicialExplicitaInvalida = true;\n    dataFinalExplicitaInvalida = true;\n  }\n}\n\n// Data inicial explícita sem data final: respeita o dia solicitado e encerra no fim desse mês.\nconst onlyStartDate = norm.match(/\\b(?:a\\s+partir\\s+(?:de|do)(?:\\s+dia)?|comecando\\s+(?:em|no\\s+dia)|iniciando\\s+(?:em|no\\s+dia)|com\\s+inicio\\s+(?:em|no\\s+dia)|inicio\\s+(?:em|no\\s+dia)|desde(?:\\s+o\\s+dia)?)\\s+(\\d{1,2})[\\/.-](\\d{1,2})(?:[\\/.-](\\d{4}))?\\b/);\nif (!startDate && onlyStartDate && currentDate) {\n  const day = Number(onlyStartDate[1]), month = Number(onlyStartDate[2]);\n  let year = Number(onlyStartDate[3] || currentYear);\n  const candidate = String(year) + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');\n  if (!onlyStartDate[3] && candidate < currentDate) year++;\n  if (validDate(year, month, day)) {\n    startDate = String(year) + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');\n    if (!endDate) { const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate(); endDate = String(year) + '-' + String(month).padStart(2, '0') + '-' + String(lastDay).padStart(2, '0'); }\n  } else {\n    dataInicialExplicitaInvalida = true;\n  }\n}\n// 2) Somente limite final (\"até 31/01\", \"até 31/01/2027\") — avaliado ANTES do fallback de mês atual\nconst onlyEndDate = norm.match(/\\b(?:terminando\\s+em|encerrando\\s+em|com\\s+termino\\s+em|ate|ate\\s+o\\s+dia|ate\\s+dia)\\s+(?:dia\\s+)?(\\d{1,2})[\\/.-](\\d{1,2})(?:[\\/.-](\\d{4}))?\\b/);\nif (onlyEndDate && currentDate) {\n  const day = Number(onlyEndDate[1]), month = Number(onlyEndDate[2]);\n  let year = Number(onlyEndDate[3] || currentYear);\n  const cand = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;\n  if (!onlyEndDate[3] && cand < currentDate) year++;\n  if (validDate(year, month, day)) {\n    endDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;\n    if (!startDate) startDate = currentDate;\n  } else {\n    dataFinalExplicitaInvalida = true;\n  }\n}\n\n// 3) Frase de fim do mês (\"até o fim do mês\", \"até o final de janeiro\")\nconst monthNames = {\n  janeiro: 1, fevereiro: 2, marco: 3, abril: 4, maio: 5, junho: 6,\n  julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12,\n};\nconst endOfMonthPhrase = norm.match(\n  /\\b(?:ate|ate\\s+o|ate\\s+ao)\\s+(?:o\\s+)?(?:fim|final)\\s+(?:(?:de|do)\\s+)?(mes|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\\s+de\\s+(\\d{4}))?\\b/\n);\nif (!endDate && endOfMonthPhrase && currentDate) {\n  const [cy, cm] = currentDate.split('-').map(Number);\n  const targetMonth = endOfMonthPhrase[1] === 'mes' ? cm : monthNames[endOfMonthPhrase[1]];\n  let targetYear = endOfMonthPhrase[2] ? Number(endOfMonthPhrase[2]) : cy;\n  if (!endOfMonthPhrase[2] && targetMonth < cm) targetYear += 1;\n  const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();\n  endDate = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;\n  if (!startDate) startDate = currentDate;\n}\n\n// 4) Sem período informado: regra da Seção 9 (do dia atual até o último dia do mês atual, sem criar mês seguinte automaticamente)\nif (!endDate && currentDate) {\n  const [cy, cm] = currentDate.split('-').map(Number);\n  const lastDay = new Date(Date.UTC(cy, cm, 0)).getUTCDate();\n  startDate = startDate || currentDate;\n  endDate = `${cy}-${String(cm).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;\n  periodoPadraoMesAtual = true;\n}\n\n// Remove datas do texto antes de extrair horário (impede confundir \"09/12 a 31/12\" com horário)\nconst normNoDates = norm.replace(/\\b\\d{1,2}[\\/.-]\\d{1,2}(?:[\\/.-]\\d{2,4})?\\b/g, ' __DT__ ');\n\nlet startTime = null;\nlet endTime = null;\n\n// Intervalo com marcador explícito de hora (\"das 7h às 8h\", \"das 7 às 8\", \"07:00 às 08:00\", \"7h30 a 8h30\")\nconst timeRangeExplicit = normNoDates.match(\n  /\\bdas?\\s+(\\d{1,2})(?::(\\d{2})|h\\s*(\\d{2})?)?\\s*(?:as|a|ate|-)\\s*(\\d{1,2})(?::(\\d{2})|h\\s*(\\d{2})?)?\\b/\n) || normNoDates.match(\n  /\\b(\\d{1,2})(?::(\\d{2})|h\\s*(\\d{2})?)\\s*(?:as|a|ate|-)\\s*(\\d{1,2})(?::(\\d{2})|h\\s*(\\d{2})?)?\\b/\n);\n\nif (timeRangeExplicit) {\n  let sh = Number(timeRangeExplicit[1]);\n  const sm = Number(timeRangeExplicit[2] || timeRangeExplicit[3] || 0);\n  let eh = Number(timeRangeExplicit[4]);\n  const em = Number(timeRangeExplicit[5] || timeRangeExplicit[6] || 0);\n  if (/\\bda\\s+(?:tarde|noite)\\b/.test(normNoDates)) {\n    if (sh >= 1 && sh < 12) sh += 12;\n    if (eh >= 1 && eh < 12) eh += 12;\n  }\n  startTime = `${String(sh).padStart(2, '0')}:${String(sm).padStart(2, '0')}`;\n  endTime = `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;\n} else {\n  const only =\n    normNoDates.match(/\\b(?:as|a\\s+partir\\s+das?|para\\s+as?)\\s*(\\d{1,2})(?::(\\d{2})|h\\s*(\\d{2})?)?\\b/) ||\n    normNoDates.match(/\\b(\\d{1,2})(?::(\\d{2})|h\\s*(\\d{2})?)\\b/);\n  if (only) {\n    let sh = Number(only[1]);\n    const sm = Number(only[2] || only[3] || 0);\n    if (/\\bda\\s+(?:tarde|noite)\\b/.test(normNoDates) && sh >= 1 && sh < 12) sh += 12;\n    startTime = `${String(sh).padStart(2, '0')}:${String(sm).padStart(2, '0')}`;\n  }\n}\n\n// Extração de título preservando acentuação e capitalização originais\nconst prefixMatch = norm.match(\n  /^\\s*(?:por favor\\s*)?(?:(?:quero|preciso(?:\\s+de)?|gostaria\\s+de|pode|gostaria)\\s+)?(?:(?:crie\\s+(?:uma\\s+)?serie|criar\\s+(?:uma\\s+)?serie|agende|agendar|marque|marcar|coloque|colocar|reserve|reservar|agenda|agendo|agenta|agentar|solicito|solicitei|solicitar)\\s+)?/\n);\nconst startNormIdx = prefixMatch ? prefixMatch[0].length : 0;\n\nconst titleBoundaries = [\n  /\\b(?:todas?\\s+as?|todos?\\s+os?|semanalmente|diariamente|toda semana|todas as semanas|toda\\s+(?:segunda|terca|quarta|quinta|sexta|sabado|domingo))\\b/,\n  /\\b(?:entre|de|do\\s+dia|a\\s+partir\\s+de|ate)\\s+(?:dia\\s+)?\\d{1,2}[\\/.-]\\d{1,2}/,\n  /\\bdas?\\s+\\d{1,2}/,\n  /\\b\\d{1,2}(?::\\d{2}|h(?:\\s*\\d{2})?)\\b/,\n  /\\b(?:as|a\\s+partir\\s+das?)\\s+\\d{1,2}\\b/,\n  /\\b(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)s?(?:-feira)?s?\\b/,\n  /\\b(?:em|nos|nas|aos)\\s+(?:dias\\s+)?(?:uteis|fins?\\s+de\\s+semana)\\b/,\n  /\\bdias\\s+uteis\\b/,\n];\n\nlet cutNorm = norm.length;\nconst tailNorm = norm.slice(startNormIdx);\nfor (const re of titleBoundaries) {\n  const m = re.exec(tailNorm);\n  if (m && startNormIdx + m.index < cutNorm) {\n    cutNorm = startNormIdx + m.index;\n  }\n}\n\nconst origStart = startNormIdx < map.length ? map[startNormIdx] : pedido.length;\nconst origEnd = cutNorm < map.length ? map[cutNorm] : pedido.length;\nlet titleCandidate = pedido.slice(origStart, origEnd);\ntitleCandidate = titleCandidate\n  .replace(/^\\s*(?:um|uma|o|a|os|as)\\s+/i, '')\n  .replace(/^\\s*(?:de|para)\\s+/i, '')\n  .replace(/[,:;\\-\\s]+$/g, '')\n  .replace(/\\s+(?:de|da|do|das|dos|para|com|e)$/i, '')\n  .trim();\n\nconst normTitleCandidate = titleCandidate.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();\nconst titleIsGeneric = /^(?:agenda|agendar|agende|agendo|agenta|agentar|agente|compromisso|compromissos|reuniao|reunioes|horario|horarios)?$/i.test(normTitleCandidate);\nconst title = titleCandidate && !titleIsGeneric\n  ? titleCandidate.charAt(0).toUpperCase() + titleCandidate.slice(1)\n  : '';\n\nconst errors = [];\nif (dataInicialExplicitaInvalida) errors.push('data inicial válida');\nif (dataFinalExplicitaInvalida) errors.push('data final válida');\nif (!title) errors.push('título');\nif (!uniqueWeekdays.length) errors.push('dias da semana');\nif (!endDate) errors.push('data final do período');\nif (!startDate && currentDate) startDate = currentDate;\nif (!startDate) errors.push('data inicial');\nif (!startTime) errors.push('horário de início');\nif (startDate && endDate && startDate > endDate) errors.push('data final posterior à inicial');\nif (startDate && currentDate && startDate < currentDate) errors.push('data inicial hoje ou futura; o período solicitado começa no passado');\nif (endDate && currentDate && endDate < currentDate) errors.push('data final futura ou período já encerrado');\nif (startTime && !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(startTime)) errors.push('horário de início válido');\nif (endTime && !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(endTime)) errors.push('horário final válido');\nif (startTime && endTime && endTime <= startTime) errors.push('horário final posterior ao inicial');\n\nreturn [{\n  json: {\n    isRecurring: errors.length === 0,\n    recurrenceMentioned: true,\n    parseError: errors.length ? `Não consegui identificar com segurança: ${errors.join(', ')}.` : null,\n    pedido,\n    pedido_original: mensagemOriginal || pedido,\n    title,\n    weekdays: uniqueWeekdays,\n    startDate,\n    endDate,\n    startTime,\n    endTime,\n    periodoPadraoMesAtual,\n    continuacaoExigeConfirmacao: periodoPadraoMesAtual,\n    confirmarRecorrencia: false,\n    telefone: input.telefone,\n    telefone_alt: input.telefone_alt,\n    message_id: input.message_id,\n    timezone: 'America/Sao_Paulo',\n  },\n}];"
+      },
+      "id": "a6c1732d-68bb-491c-876e-862656f34e0a",
+      "name": "Interpretar recorrência semanal",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        20320,
+        17376
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "644abf03-78a9-49be-b7c5-7d13eae7a10e",
+              "leftValue": "={{ $json.isRecurring }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6d3fa083-6dde-4703-ac57-33942d2ef5e1",
+      "name": "É recorrência semanal válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        20560,
+        17376
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1e738b43-888f-414e-a078-7c8df44bfd48",
+              "leftValue": "={{ $json.recurrenceMentioned }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "698985fd-137e-49d0-b1a6-9100770ab2a1",
+      "name": "Recorrência precisa de esclarecimento?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        20800,
+        17568
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $json;\nif (!r.isRecurring) throw new Error('Recorrência não validada; gravação interrompida.');\n\nconst [sy, sm, sd] = r.startDate.split('-').map(Number);\nconst [ey, em, ed] = r.endDate.split('-').map(Number);\nconst start = Date.UTC(sy, sm - 1, sd);\nconst end = Date.UTC(ey, em - 1, ed);\nif (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {\n  throw new Error('Intervalo de datas inválido na recorrência.');\n}\n\nconst [sh, smin] = r.startTime.split(':').map(Number);\nconst ep = r.endTime ? r.endTime.split(':').map(Number) : null;\nconst startMinutes = sh * 60 + smin;\nconst endMinutes = ep ? ep[0] * 60 + ep[1] : startMinutes + 1;\n\nif (startMinutes < 0 || startMinutes >= 1440 || (ep && (endMinutes <= startMinutes || endMinutes >= 1440))) {\n  throw new Error('Horário final inválido. O término deve ser posterior ao início e estar no mesmo dia.');\n}\n\nconst z = (n) => String(n).padStart(2, '0');\nconst dateStr = (d) => `${d.getUTCFullYear()}-${z(d.getUTCMonth() + 1)}-${z(d.getUTCDate())}`;\nconst timeStr = (m) => `${z(Math.floor(m / 60))}:${z(m % 60)}`;\nconst weekdayNames = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];\n\nconst title = String(r.title).trim();\nconst phone = String(r.telefone || '').replace(/\\D/g, '');\nconst messageId = String(r.message_id || '');\nconst hash = (s) => {\n  let h = 2166136261;\n  for (let i = 0; i < s.length; i++) {\n    h ^= s.charCodeAt(i);\n    h = Math.imul(h, 16777619);\n  }\n  return (h >>> 0).toString(16);\n};\n\nconst ocorrencias = [];\nlet idx = 0;\nfor (let t = start; t <= end; t += 86400000) {\n  const d = new Date(t);\n  const dow = d.getUTCDay();\n  if (!r.weekdays.includes(dow)) continue;\n  const date = dateStr(d);\n  if (date < r.startDate || date > r.endDate) {\n    throw new Error(`Divergência matemática: data ${date} fora do intervalo solicitado.`);\n  }\n\n  idx += 1;\n  const inicio = `${date}T${timeStr(startMinutes)}:00-03:00`;\n  let fim;\n  if (ep) {\n    fim = `${date}T${timeStr(endMinutes)}:00-03:00`;\n  } else {\n    const next = new Date(t);\n    next.setUTCMinutes(startMinutes + 1);\n    const endDateStr = dateStr(next);\n    fim = `${endDateStr}T${timeStr((startMinutes + 1) % 1440)}:00-03:00`;\n  }\n  if (!(Date.parse(fim) > Date.parse(inicio))) {\n    throw new Error(`Divergência matemática de horário em ${date}.`);\n  }\n\n  const ocorrenciaId = `occ-${String(idx).padStart(3, '0')}-${date}-${timeStr(startMinutes).replace(':', '')}`;\n  ocorrencias.push({\n    ocorrencia_id: ocorrenciaId,\n    indice: idx,\n    titulo: title,\n    data_prevista: date,\n    dia_semana: weekdayNames[dow],\n    inicio,\n    fim,\n    tem_horario_fim: Boolean(ep),\n    local: null,\n    descricao: null,\n    status: 'agendado',\n    permitir_conflito: false,\n    fonte: 'whatsapp',\n  });\n}\n\nif (!ocorrencias.length) {\n  throw new Error('Nenhuma data corresponde aos dias da semana no intervalo informado.');\n}\n\nconst diasSemanaNomes = r.weekdays.map((d) => weekdayNames[d]);\nconst dadosAgendamento = {\n  titulo: title,\n  dias_semana: r.weekdays,\n  dias_semana_nomes: diasSemanaNomes,\n  horario_inicio: r.startTime,\n  horario_fim: r.endTime || null,\n  tem_horario_fim: Boolean(ep),\n  data_inicio: r.startDate,\n  data_fim: r.endDate,\n  frequencia: 'semanal',\n  timezone: 'America/Sao_Paulo',\n  total_ocorrencias: ocorrencias.length,\n  periodo_padrao_mes_atual: Boolean(r.periodoPadraoMesAtual),\n  pedido_original: String(r.pedido_original || r.pedido || ''),\n};\n\nconst requestHash = hash(\n  [\n    phone,\n    title.toLowerCase(),\n    r.weekdays.join(','),\n    r.startDate,\n    r.endDate,\n    r.startTime,\n    r.endTime || '',\n  ].join('|')\n);\n\nreturn [{\n  json: {\n    telefone: phone,\n    message_id: messageId || null,\n    request_hash: requestHash,\n    dados_agendamento: dadosAgendamento,\n    ocorrencias,\n    confirmarRecorrencia: false,\n  },\n}];"
+      },
+      "id": "46d13720-65a3-48fd-9db5-d69a344298bc",
+      "name": "Gerar ocorrências",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        20800,
+        17312
+      ]
+    },
+    {
+      "parameters": {
+        "tableId": "compromissos",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "telefone",
+              "fieldValue": "={{ $json.telefone }}"
+            },
+            {
+              "fieldId": "titulo",
+              "fieldValue": "={{ $json.titulo }}"
+            },
+            {
+              "fieldId": "inicio",
+              "fieldValue": "={{ $json.inicio }}"
+            },
+            {
+              "fieldId": "fim",
+              "fieldValue": "={{ $json.fim }}"
+            },
+            {
+              "fieldId": "local",
+              "fieldValue": "={{ $json.local }}"
+            },
+            {
+              "fieldId": "descricao",
+              "fieldValue": "={{ $json.descricao }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "agendado"
+            },
+            {
+              "fieldId": "permitir_conflito",
+              "fieldValue": "={{ false }}"
+            },
+            {
+              "fieldId": "fonte",
+              "fieldValue": "whatsapp"
+            },
+            {
+              "fieldId": "idempotency_key",
+              "fieldValue": "={{ $json.idempotency_key }}"
+            }
+          ]
+        }
+      },
+      "id": "149ee777-564b-4bd0-bda9-8ba8f46608f0",
+      "name": "Gravar ocorrências individualmente",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        20336,
+        17152
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "supabaseApi": {
+          "id": "MgvmkdO0NqXmkmfZ",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://xtpdfqvjffpukiwqciso.supabase.co/rest/v1/compromissos",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "idempotency_key",
+              "value": "={{ 'like.agenda-rec:' + $('Preparar ocorrências persistidas').first().json.solicitacao_id + ':*' }}"
+            },
+            {
+              "name": "status",
+              "value": "eq.agendado"
+            },
+            {
+              "name": "order",
+              "value": "inicio.asc"
+            },
+            {
+              "name": "select",
+              "value": "id,telefone,titulo,inicio,fim,status,idempotency_key"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "8b9351b9-2ac1-4984-8fee-738d5492aa26",
+      "name": "Consultar recorrência após gravação",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        20592,
+        17024
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "supabaseApi": {
+          "id": "MgvmkdO0NqXmkmfZ",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const expected = $('Preparar ocorrências persistidas').all().map((i) => i.json);\nconst writes = [];\nfor (let r = 0; r < expected.length; r++) {\n  try {\n    const runItems = $('Gravar ocorrências individualmente').all(0, r);\n    if (Array.isArray(runItems) && runItems.length) {\n      for (const it of runItems) writes.push(it.json || {});\n    }\n  } catch {\n    break;\n  }\n}\nif (!writes.length) {\n  for (const it of $('Gravar ocorrências individualmente').all()) writes.push(it.json || {});\n}\nconst returned = $input.all().map((i) => i.json).flatMap((x) => (Array.isArray(x) ? x : [x]));\n\nconst fmtDate = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;\nconst fmtDayMonth = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;\nconst fmtTime = (iso) => {\n  const m = String(iso || '').match(/T(\\d{2}:\\d{2})/);\n  return m ? m[1] : 'horário não identificado';\n};\nconst durationIsTechnical = (e) => !e.tem_horario_fim || (Date.parse(e.fim) - Date.parse(e.inicio) === 60000);\nconst weekdayNames = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];\nconst weekdayOf = (date) => weekdayNames[new Date(`${date}T12:00:00Z`).getUTCDay()];\nconst capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);\nconst lineFor = (e) => `• ${capitalize(weekdayOf(e.data_prevista))}, ${fmtDayMonth(e.data_prevista)} às ${fmtTime(e.inicio)}${durationIsTechnical(e) ? '' : ` até ${fmtTime(e.fim)}`}`;\n\nconst groupByMonth = (items) => {\n  const groups = new Map();\n  for (const item of items) {\n    const k = item.data_prevista.slice(0, 7);\n    if (!groups.has(k)) groups.set(k, []);\n    groups.get(k).push(item);\n  }\n  const months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];\n  return [...groups.entries()].map(([k, values]) => {\n    const [y, m] = k.split('-').map(Number);\n    return `*${capitalize(months[m - 1])}/${y}*\\n${values.map(lineFor).join('\\n')}`;\n  }).join('\\n\\n');\n};\n\nif (!expected.length) {\n  return [{\n    json: {\n      ok: false,\n      acao: 'confirmacao_vazia',\n      solicitacao_id: null,\n      telefone: '',\n      status_final: 'falhou',\n      resultado_json: { motivo: 'sem_ocorrencias_esperadas', recuperavel: false },\n      total_previsto: 0,\n      total_confirmado: 0,\n      datas_confirmadas: [],\n      datas_pendentes: [],\n      resposta: 'Não encontrei datas para essa recorrência. Nenhum compromisso foi confirmado.',\n    },\n  }];\n}\n\nconst first = expected[0];\nconst solicitacaoId = first.solicitacao_id;\nconst telefone = first.telefone;\nconst title = String(first.titulo || 'Compromisso').trim();\n\nconst consultaErro = returned.some((r) => r && r.error);\nif (consultaErro) {\n  const resposta =\n    `📅 *AGENDAMENTO RECORRENTE — CONFERÊNCIA PENDENTE*\\n\\n` +\n    `📌 *Compromisso:* ${title}\\n\\n` +\n    `⚠️ Não consegui confirmar no banco quais ocorrências foram gravadas.\\n\\n` +\n    `Por segurança, responda *CONFIRMAR* novamente para revalidar e completar somente o que ainda não foi salvo (sem duplicar compromissos).`;\n  return [{\n    json: {\n      ok: false,\n      acao: 'confirmacao_erro_conferencia',\n      solicitacao_id: solicitacaoId,\n      telefone,\n      status_final: 'falhou',\n      resultado_json: {\n        motivo: 'erro_consulta_pos_gravacao',\n        recuperavel: true,\n        total_previsto: expected.length,\n        erro: String(returned.find((r) => r && r.error)?.error || 'erro_desconhecido'),\n      },\n      total_previsto: expected.length,\n      total_confirmado: 0,\n      datas_confirmadas: [],\n      datas_pendentes: expected.map((e) => e.data_prevista),\n      resposta,\n    },\n  }];\n}\n\nconst active = returned.filter((r) => r && r.inicio && r.status === 'agendado');\nconst confirmed = [];\nconst conflitos = [];\nconst falhasTecnicas = [];\n\nexpected.forEach((e, idx) => {\n  const match = active.find((a) => {\n    if (a.idempotency_key && e.idempotency_key && a.idempotency_key === e.idempotency_key) return true;\n    return (\n      String(a.titulo || '').trim().toLowerCase() === String(e.titulo || '').trim().toLowerCase() &&\n      Number.isFinite(Date.parse(a.inicio)) &&\n      Date.parse(a.inicio) === Date.parse(e.inicio) &&\n      Number.isFinite(Date.parse(a.fim)) &&\n      Date.parse(a.fim) === Date.parse(e.fim)\n    );\n  });\n\n  if (match) {\n    confirmed.push({ ...e, compromisso_id: match.id || null });\n    return;\n  }\n\n  const w = writes[idx] || {};\n  const errMsg = String(w.error?.message || w.error || w.message || '');\n  if (/CONFLITO_HORARIO/i.test(errMsg)) {\n    conflitos.push({ ...e, motivo: errMsg });\n  } else {\n    falhasTecnicas.push({ ...e, motivo: errMsg || 'nao_localizado_apos_gravacao' });\n  }\n});\n\nconst missing = [...conflitos, ...falhasTecnicas];\nconst tudoConfirmado = falhasTecnicas.length === 0 && conflitos.length === 0 && confirmed.length === expected.length;\nconst statusFinal = tudoConfirmado ? 'confirmado' : 'falhou';\nconst recuperavel = falhasTecnicas.length > 0;\n\nconst days = [...new Set(expected.map((e) => weekdayOf(e.data_prevista)))];\nconst periodStart = first.data_inicio || expected[0].data_prevista;\nconst periodEnd = first.data_fim || expected[expected.length - 1].data_prevista;\nconst horarioLinha = `${fmtTime(first.inicio)}${durationIsTechnical(first) ? '' : ` às ${fmtTime(first.fim)}`}`;\n\nlet resposta =\n  `📅 *RESULTADO DO AGENDAMENTO RECORRENTE*\\n\\n` +\n  `📌 *Compromisso:* ${title}\\n` +\n  `🕙 *Horário:* ${horarioLinha}\\n` +\n  `🔁 *Frequência:* ${days.join(', ')}\\n` +\n  `📆 *Período:* ${fmtDate(periodStart)} a ${fmtDate(periodEnd)}\\n`;\n\nif (confirmed.length) {\n  resposta += `\\n\\n✅ *COMPROMISSOS REGISTRADOS (${confirmed.length})*\\n${groupByMonth(confirmed)}`;\n}\n\nif (conflitos.length) {\n  resposta += `\\n\\n⚠️ *CONFLITOS DE HORÁRIO — NÃO REGISTRADOS (${conflitos.length})*\\n${groupByMonth(conflitos)}`;\n}\n\nif (falhasTecnicas.length) {\n  resposta += `\\n\\n❌ *PENDENTES POR FALHA DE GRAVAÇÃO (${falhasTecnicas.length})*\\n${groupByMonth(falhasTecnicas)}`;\n}\n\nif (tudoConfirmado) {\n  resposta += `\\n\\n🎉 Todos os ${confirmed.length} compromissos foram gravados e conferidos na sua agenda!`;\n} else if (falhasTecnicas.length > 0) {\n  resposta += `\\n\\n🔄 Os itens já gravados estão protegidos contra duplicidade. Responda *CONFIRMAR* novamente para tentar gravar apenas os ${falhasTecnicas.length} pendentes.`;\n} else if (conflitos.length > 0) {\n  resposta += `\\n\\n⏰ As datas com conflito não foram gravadas porque já havia compromisso no mesmo horário. Se quiser reagendá-las em outro horário, me avise.`;\n}\n\nif (first.periodoPadraoMesAtual) {\n  resposta += `\\n\\n📌 *Continuidade:* esta série encerra em ${fmtDate(first.dataFimPeriodo || periodEnd)}. No mês seguinte, só criaremos novos compromissos após sua autorização.`;\n}\n\nconst resultadoJson = {\n  total_previsto: expected.length,\n  total_confirmado: confirmed.length,\n  total_conflitos: conflitos.length,\n  total_falhas_tecnicas: falhasTecnicas.length,\n  recuperavel,\n  parcial: confirmed.length > 0 && !tudoConfirmado,\n  gravadas: confirmed.map((c) => ({\n    ocorrencia_id: c.ocorrencia_id,\n    data_prevista: c.data_prevista,\n    compromisso_id: c.compromisso_id,\n    idempotency_key: c.idempotency_key,\n  })),\n  conflitos: conflitos.map((c) => ({\n    ocorrencia_id: c.ocorrencia_id,\n    data_prevista: c.data_prevista,\n    motivo: c.motivo,\n  })),\n  falhas_tecnicas: falhasTecnicas.map((c) => ({\n    ocorrencia_id: c.ocorrencia_id,\n    data_prevista: c.data_prevista,\n    motivo: c.motivo,\n  })),\n};\n\nreturn [{\n  json: {\n    ok: tudoConfirmado,\n    acao: tudoConfirmado ? 'recorrencia_confirmada' : 'recorrencia_parcial_ou_falha',\n    solicitacao_id: solicitacaoId,\n    telefone,\n    status_final: statusFinal,\n    resultado_json: resultadoJson,\n    total_previsto: expected.length,\n    total_confirmado: confirmed.length,\n    datas_confirmadas: confirmed.map((e) => e.data_prevista),\n    datas_pendentes: missing.map((e) => e.data_prevista),\n    resposta,\n  },\n}];"
+      },
+      "id": "11d474bb-0fb2-414f-8aff-e0a579443722",
+      "name": "Conferir ocorrências confirmadas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        20864,
+        17024
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('Interpretar recorrência semanal').first().json;\nconst faltam = [];\nconst hoje = $('Quando chamado pelo FINALZAP').first().json.hoje;\nif (r.startDate && hoje && r.startDate < hoje) faltam.push('uma data inicial hoje ou futura, pois o período informado começa no passado');\nif (!r.title) faltam.push('o nome do compromisso (por exemplo: academia, reunião ou caminhada)');\nif (!r.weekdays || !r.weekdays.length) faltam.push('os dias da semana');\nif (!r.startDate || !r.endDate) faltam.push('o período');\nif (!r.startTime) faltam.push('o horário de início');\nif (r.startDate && r.endDate && r.startDate > r.endDate) faltam.push('um período válido, com a data final posterior à inicial');\nif (r.startTime && r.endTime && r.endTime <= r.startTime) faltam.push('um horário final posterior ao inicial');\nconst msg = faltam.length\n  ? `📅 *VAMOS CONFIGURAR SUA RECORRÊNCIA*\\n\\nEntendi que você deseja repetir esse compromisso, mas preciso confirmar: *${faltam.join('; ')}.*\\n\\nAinda não registrei nenhum compromisso.\\n\\nPode me informar esses dados para eu continuar?`\n  : '📅 *VAMOS CONFIGURAR SUA RECORRÊNCIA*\\n\\nNão consegui validar todos os dados com segurança. Ainda não registrei nenhum compromisso. Por favor, envie novamente o nome, os dias, o período e o horário.';\nreturn [{json:{resposta:msg, pedido_original:r.pedido_original || r.pedido, parse_error:r.parseError || null}}];"
+      },
+      "id": "fcc283f8-a9aa-4264-a76f-c80f9919c1b3",
+      "name": "Explicar dados da recorrência",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        21056,
+        17552
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "resp-rec-ok",
+              "name": "ok",
+              "value": "={{ $('Conferir ocorrências confirmadas').isExecuted ? $('Conferir ocorrências confirmadas').first().json.ok : ($('Montar prévia e solicitar confirmação').isExecuted ? $('Montar prévia e solicitar confirmação').first().json.ok : false) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "resp-rec-acao",
+              "name": "acao",
+              "value": "={{ $('Conferir ocorrências confirmadas').isExecuted ? $('Conferir ocorrências confirmadas').first().json.acao : ($('Montar prévia e solicitar confirmação').isExecuted ? $('Montar prévia e solicitar confirmação').first().json.acao : ($('Erro ao salvar pendência').isExecuted ? 'erro_persistencia' : 'esclarecimento')) }}",
+              "type": "string"
+            },
+            {
+              "id": "resp-rec-sol-id",
+              "name": "solicitacao_id",
+              "value": "={{ $('Conferir ocorrências confirmadas').isExecuted ? ($('Conferir ocorrências confirmadas').first().json.solicitacao_id || '') : ($('Montar prévia e solicitar confirmação').isExecuted ? ($('Montar prévia e solicitar confirmação').first().json.solicitacao_id || '') : '') }}",
+              "type": "string"
+            },
+            {
+              "id": "resp-rec-aguardando",
+              "name": "aguardando_confirmacao",
+              "value": "={{ $('Montar prévia e solicitar confirmação').isExecuted ? $('Montar prévia e solicitar confirmação').first().json.aguardando_confirmacao : false }}",
+              "type": "boolean"
+            },
+            {
+              "id": "resp-rec",
+              "name": "resposta",
+              "value": "={{ $('Conferir ocorrências confirmadas').isExecuted ? $('Conferir ocorrências confirmadas').first().json.resposta : ($('Montar prévia e solicitar confirmação').isExecuted ? $('Montar prévia e solicitar confirmação').first().json.resposta : ($('Erro ao salvar pendência').isExecuted ? $('Erro ao salvar pendência').first().json.resposta : ($('Explicar dados da recorrência').isExecuted ? $('Explicar dados da recorrência').first().json.resposta : $('Explicar divergência de data').first().json.resposta))) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "41fef906-d643-4f2e-ab9a-ae64d2cc81cd",
+      "name": "Retornar resposta da recorrência",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        21760,
+        17312
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "da81e6cf-b3b5-48ff-8960-6860c048f0b2",
+      "name": "Processar uma ocorrência por vez",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        20080,
+        17024
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "data-hora-atual",
+              "name": "DataHoraAtual",
+              "value": "={{ $now.setZone('America/Sao_Paulo').setLocale('pt-BR').toFormat('yyyy-MM-dd HH:mm:ss') }}",
+              "type": "string"
+            },
+            {
+              "id": "dia-semana",
+              "name": "DiaSemana",
+              "value": "={{ $now.setZone('America/Sao_Paulo').setLocale('pt-BR').toFormat('EEEE') }}",
+              "type": "string"
+            },
+            {
+              "id": "amanha-data",
+              "name": "Amanha",
+              "value": "={{ $now.setZone('America/Sao_Paulo').plus({ days: 1 }).toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            },
+            {
+              "id": "amanha-dia-semana",
+              "name": "DiaSemanaAmanha",
+              "value": "={{ $now.setZone('America/Sao_Paulo').plus({ days: 1 }).setLocale('pt-BR').toFormat('EEEE') }}",
+              "type": "string"
+            },
+            {
+              "id": "proxima-segunda",
+              "name": "ProximaSegunda",
+              "value": "={{ $now.setZone('America/Sao_Paulo').plus({ days: (8 - $now.setZone('America/Sao_Paulo').weekday) % 7 || 7 }).toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            },
+            {
+              "id": "proxima-terca",
+              "name": "ProximaTerca",
+              "value": "={{ $now.setZone('America/Sao_Paulo').plus({ days: (9 - $now.setZone('America/Sao_Paulo').weekday) % 7 || 7 }).toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            },
+            {
+              "id": "proxima-quarta",
+              "name": "ProximaQuarta",
+              "value": "={{ $now.setZone('America/Sao_Paulo').plus({ days: (10 - $now.setZone('America/Sao_Paulo').weekday) % 7 || 7 }).toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            },
+            {
+              "id": "proxima-quinta",
+              "name": "ProximaQuinta",
+              "value": "={{ $now.setZone('America/Sao_Paulo').plus({ days: (11 - $now.setZone('America/Sao_Paulo').weekday) % 7 || 7 }).toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            },
+            {
+              "id": "proxima-sexta",
+              "name": "ProximaSexta",
+              "value": "={{ $now.setZone('America/Sao_Paulo').plus({ days: (12 - $now.setZone('America/Sao_Paulo').weekday) % 7 || 7 }).toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            },
+            {
+              "id": "proximo-sabado",
+              "name": "ProximoSabado",
+              "value": "={{ $now.setZone('America/Sao_Paulo').plus({ days: (13 - $now.setZone('America/Sao_Paulo').weekday) % 7 || 7 }).toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            },
+            {
+              "id": "proximo-domingo",
+              "name": "ProximoDomingo",
+              "value": "={{ $now.setZone('America/Sao_Paulo').plus({ days: (14 - $now.setZone('America/Sao_Paulo').weekday) % 7 || 7 }).toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        19312,
+        17312
+      ],
+      "id": "a9d14ffd-3524-4053-8360-16add72c1546",
+      "name": "Calendário determinístico"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "agenda-ok",
+              "name": "ok",
+              "value": "={{ $json.ok ?? ($('Retornar resposta da recorrência').isExecuted ? $('Retornar resposta da recorrência').first().json.ok : true) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "agenda-acao",
+              "name": "acao",
+              "value": "={{ $json.acao || ($('Retornar resposta da recorrência').isExecuted ? $('Retornar resposta da recorrência').first().json.acao : 'agenda_avulsa') }}",
+              "type": "string"
+            },
+            {
+              "id": "agenda-sol-id",
+              "name": "solicitacao_id",
+              "value": "={{ $json.solicitacao_id ?? ($('Retornar resposta da recorrência').isExecuted ? $('Retornar resposta da recorrência').first().json.solicitacao_id : '') }}",
+              "type": "string"
+            },
+            {
+              "id": "agenda-aguardando",
+              "name": "aguardando_confirmacao",
+              "value": "={{ $json.aguardando_confirmacao ?? ($('Retornar resposta da recorrência').isExecuted ? $('Retornar resposta da recorrência').first().json.aguardando_confirmacao : false) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "agenda-enviado",
+              "name": "enviado_whatsapp",
+              "value": "={{ false }}",
+              "type": "boolean"
+            },
+            {
+              "id": "agenda-status",
+              "name": "status_envio",
+              "value": "retorno_estruturado",
+              "type": "string"
+            },
+            {
+              "id": "agenda-resposta",
+              "name": "resposta",
+              "value": "={{ $json.resposta || ($('Retornar resposta da recorrência').isExecuted ? $('Retornar resposta da recorrência').first().json.resposta : ($('Retornar resposta').isExecuted ? $('Retornar resposta').first().json.resposta : '')) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "969adf0c-412f-4f51-8f86-e8ef05f7c97f",
+      "name": "Retorno estruturado da agenda",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        22016,
+        17584
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const trigger = $('Quando chamado pelo FINALZAP').first().json;\nconst cal = $('Calendário determinístico').first().json;\nconst raw = String(trigger.mensagem_original || trigger.pedido || '').trim();\n\nfunction stripWithMap(str) {\n  let out = '';\n  const map = [];\n  for (let i = 0; i < str.length; i++) {\n    const ch = str[i];\n    const base = ch.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();\n    for (let k = 0; k < base.length; k++) {\n      out += base[k];\n      map.push(i);\n    }\n  }\n  return { norm: out, map };\n}\n\nconst { norm } = stripWithMap(raw);\nconst mapCal = {\n  'segunda-feira': cal.ProximaSegunda, 'segunda': cal.ProximaSegunda,\n  'terca-feira': cal.ProximaTerca, 'terca': cal.ProximaTerca,\n  'quarta-feira': cal.ProximaQuarta, 'quarta': cal.ProximaQuarta,\n  'quinta-feira': cal.ProximaQuinta, 'quinta': cal.ProximaQuinta,\n  'sexta-feira': cal.ProximaSexta, 'sexta': cal.ProximaSexta,\n  'sabado': cal.ProximoSabado, 'domingo': cal.ProximoDomingo,\n};\nconst weekdayPt = ['domingo', 'segunda-feira', 'terca-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sabado'];\nconst weekdayDisplay = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];\n\nlet resolved = raw;\nconst relativeResolved = [];\nconst isRecurrenceText = /\\b(toda semana|semanalmente|todas?\\s+as?\\s+(?:segundas?|tercas?|quartas?|quintas?|sextas?|sabados?|domingos?)|todos?\\s+os?\\s+dias|dias\\s+uteis|fins\\s+de\\s+semana|(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)s?(?:-feiras?)?\\s+(?:a|ate)\\s+(?:segunda|terca|quarta|quinta|sexta|sabado|domingo))\\b/i.test(norm);\n\nif (!isRecurrenceText) {\n  const relPatterns = [\n    [/\\bpr[oó]ximo\\s+s[aá]bado\\b/gi, 'sabado', 'proximo sabado'],\n    [/\\bneste\\s+s[aá]bado\\b/gi, 'sabado', 'neste sabado'],\n    [/\\bno\\s+s[aá]bado\\b/gi, 'sabado', 'no sabado'],\n    [/\\bpr[oó]xima\\s+segunda-feira\\b/gi, 'segunda-feira', 'proxima segunda-feira'],\n    [/\\bpr[oó]xima\\s+segunda\\b/gi, 'segunda', 'proxima segunda'],\n    [/\\bpr[oó]xima\\s+ter[cç]a-feira\\b/gi, 'terca-feira', 'proxima terca-feira'],\n    [/\\bpr[oó]xima\\s+ter[cç]a\\b/gi, 'terca', 'proxima terca'],\n    [/\\bpr[oó]xima\\s+quarta-feira\\b/gi, 'quarta-feira', 'proxima quarta-feira'],\n    [/\\bpr[oó]xima\\s+quarta\\b/gi, 'quarta', 'proxima quarta'],\n    [/\\bpr[oó]xima\\s+quinta-feira\\b/gi, 'quinta-feira', 'proxima quinta-feira'],\n    [/\\bpr[oó]xima\\s+quinta\\b/gi, 'quinta', 'proxima quinta'],\n    [/\\bpr[oó]xima\\s+sexta-feira\\b/gi, 'sexta-feira', 'proxima sexta-feira'],\n    [/\\bpr[oó]xima\\s+sexta\\b/gi, 'sexta', 'proxima sexta'],\n    [/\\bpr[oó]ximo\\s+domingo\\b/gi, 'domingo', 'proximo domingo'],\n  ];\n  for (const [re, key, label] of relPatterns) {\n    const iso = mapCal[key];\n    if (iso && re.test(resolved)) {\n      const [y, m, d] = iso.split('-');\n      const dayIdx = new Date(iso + 'T12:00:00Z').getUTCDay();\n      const replacement = `${weekdayDisplay[dayIdx]}, ${d}/${m}/${y}`;\n      resolved = resolved.replace(re, replacement);\n      relativeResolved.push({ phrase: label, date: iso });\n    }\n  }\n}\n\nconst normResolved = stripWithMap(resolved).norm;\nconst currentDate = String(trigger.hoje || '').match(/\\d{4}-\\d{2}-\\d{2}/)?.[0] || '';\nconst currentYear = currentDate ? Number(currentDate.slice(0, 4)) : new Date().getUTCFullYear();\n\nconst weekdayAlias = {\n  domingo: 'domingo',\n  segunda: 'segunda-feira', 'segunda-feira': 'segunda-feira',\n  terca: 'terca-feira', 'terca-feira': 'terca-feira',\n  quarta: 'quarta-feira', 'quarta-feira': 'quarta-feira',\n  quinta: 'quinta-feira', 'quinta-feira': 'quinta-feira',\n  sexta: 'sexta-feira', 'sexta-feira': 'sexta-feira',\n  sabado: 'sabado',\n};\n\nlet dateMismatch = null;\nconst validatePair = (ddRaw, mmRaw, yyRaw, namedRaw) => {\n  const dd = Number(ddRaw), mm = Number(mmRaw);\n  let yy = yyRaw ? Number(yyRaw) : currentYear;\n  if (!yyRaw && currentDate) {\n    const cand = `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;\n    if (cand < currentDate) yy += 1;\n  }\n  const dt = new Date(Date.UTC(yy, mm - 1, dd));\n  const dateLabel = yyRaw ? `${ddRaw}/${mmRaw}/${yyRaw}` : `${ddRaw}/${mmRaw}`;\n  if (dt.getUTCFullYear() !== yy || dt.getUTCMonth() !== mm - 1 || dt.getUTCDate() !== dd) {\n    return { date: dateLabel, reason: 'data_calendario_invalida' };\n  }\n  const iso = `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;\n  const actual = weekdayPt[new Date(iso + 'T12:00:00Z').getUTCDay()];\n  const named = weekdayAlias[namedRaw] || namedRaw;\n  if (named && named !== actual) {\n    return { date: dateLabel, iso, weekday_named: named, weekday_actual: actual };\n  }\n  return null;\n};\n\n// Valida pares explícitos dia-da-semana + data diretamente acoplados (sem cruzar limites de período recorrente)\nconst beforeDateRe = /\\b(domingo|segunda(?:-feira)?|terca(?:-feira)?|quarta(?:-feira)?|quinta(?:-feira)?|sexta(?:-feira)?|sabado)\\s*(?:,|\\(|-|\\s)+\\s*(?:dia\\s+)?(\\d{1,2})[\\/.-](\\d{1,2})(?:[\\/.-](\\d{4}))?\\b/g;\nfor (const m of normResolved.matchAll(beforeDateRe)) {\n  const prefix = normResolved.slice(Math.max(0, m.index - 20), m.index);\n  if (/\\b(?:entre|de|a|ate)\\s*$/.test(prefix)) continue;\n  const err = validatePair(m[2], m[3], m[4], m[1]);\n  if (err) { dateMismatch = err; break; }\n}\n\nif (!dateMismatch) {\n  const afterDateRe = /\\b(\\d{1,2})[\\/.-](\\d{1,2})(?:[\\/.-](\\d{4}))?\\s*(?:,|\\(|-|\\s+(?:que\\s+cai\\s+(?:em|na|no)|eh|e)\\s+|\\s+)\\s*(domingo|segunda(?:-feira)?|terca(?:-feira)?|quarta(?:-feira)?|quinta(?:-feira)?|sexta(?:-feira)?|sabado)\\b/g;\n  for (const m of normResolved.matchAll(afterDateRe)) {\n    const err = validatePair(m[1], m[2], m[3], m[4]);\n    if (err) { dateMismatch = err; break; }\n  }\n}\n\n// Valida também datas completas isoladas inválidas no calendário (ex: 31/02/2026)\nif (!dateMismatch) {\n  for (const dm of normResolved.matchAll(/\\b(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{4})\\b/g)) {\n    const dd = Number(dm[1]), mm = Number(dm[2]), yy = Number(dm[3]);\n    const dt = new Date(Date.UTC(yy, mm - 1, dd));\n    if (dt.getUTCFullYear() !== yy || dt.getUTCMonth() !== mm - 1 || dt.getUTCDate() !== dd) {\n      dateMismatch = { date: dm[0], reason: 'data_calendario_invalida' };\n      break;\n    }\n  }\n}\n\nreturn [{\n  json: {\n    ...trigger,\n    pedido_resolvido: resolved,\n    pedido_preservado: raw,\n    validacao_data_ok: !dateMismatch,\n    erro_validacao_data: dateMismatch,\n    relativas_resolvidas: relativeResolved,\n    calendario_referencia: cal,\n  },\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        19824,
+        17456
+      ],
+      "id": "3686da42-24fb-4003-bedf-1a911df51be7",
+      "name": "Resolver datas relativas e validar dia"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "data-ok",
+              "leftValue": "={{ $('Resolver datas relativas e validar dia').first().json.validacao_data_ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        20064,
+        17456
+      ],
+      "id": "5d57e2aa-78e3-4bda-99fd-9f9a76a493b1",
+      "name": "Data e dia da semana conferem?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "data-invalida-msg",
+              "name": "resposta",
+              "value": "={{ (() => { const e = $('Resolver datas relativas e validar dia').first().json.erro_validacao_data || {}; if (e.reason === 'data_calendario_invalida') return `A data ${e.date || 'informada'} não existe no calendário. Pode conferir e informar a data correta?`; return `Encontrei uma divergência na data: ${e.date || 'data informada'} foi associada a ${e.weekday_named || 'um dia da semana'}, mas corresponde a ${e.weekday_actual || 'outro dia'}. Você prefere manter a data ou o dia da semana?`; })() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        20320,
+        17664
+      ],
+      "id": "21dc56ae-4f02-4832-b350-44752c522cb5",
+      "name": "Explicar divergência de data"
+    },
+    {
+      "parameters": {
+        "content": "## 01 · ENTRADA E CONTEXTO TEMPORAL\n\nRecebe o pedido ou confirmação persistida do Fluxo Principal.\nCalcula o calendário determinístico em America/Sao_Paulo (-03:00).\nRoteia confirmações já reservadas direto para a gravação idempotente.",
+        "height": 180,
+        "width": 660,
+        "color": "4"
+      },
+      "id": "4274bb6f-0422-46ae-8573-5ff65dd58b57",
+      "name": "LEGENDA 01 - ENTRADA E CONTEXTO TEMPORAL",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        19056,
+        17088
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 02 · VALIDAÇÃO DE DATAS E INTERPRETAÇÃO\n\nResolve datas relativas pelo calendário e bloqueia divergência dia/data (ex: sábado 16/12/2026).\nInterpreta recorrência semanal sem inventar duração nem gravar mês seguinte.\nGera ocorrências validadas matematicamente.",
+        "height": 120,
+        "width": 1180,
+        "color": "5"
+      },
+      "id": "333e0fd7-6df5-4af6-a778-b18416683a18",
+      "name": "LEGENDA 02 - VALIDAÇÃO DE DATAS E INTERPRETAÇÃO",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        19776,
+        17232
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 03 · PERSISTÊNCIA E PRÉVIA NO SUPABASE\n\nSalva a solicitação e ocorrências em `agenda_confirmacoes_pendentes` antes de responder.\nMonta a prévia a partir do registro persistido e solicita CONFIRMAR / ALTERAR / CANCELAR.",
+        "height": 120,
+        "width": 720,
+        "color": "6"
+      },
+      "id": "60096355-2061-45cd-b342-34bf0e7196a7",
+      "name": "LEGENDA 03 - PERSISTÊNCIA E PRÉVIA NO SUPABASE",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        21024,
+        17152
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 04 · GRAVAÇÃO IDEMPOTENTE E CONFERÊNCIA NO BANCO\n\nProcessa 1 ocorrência por vez (`loop` = output 1, `done` = output 0) com `idempotency_key`.\nConsulta a tabela `compromissos` após gravar e atualiza a pendência (`confirmado`/`falhou`).",
+        "height": 150,
+        "width": 1540,
+        "color": "3"
+      },
+      "id": "2736d0e3-69f7-4ebb-81a2-3520776d7ec5",
+      "name": "LEGENDA 04 - GRAVAÇÃO IDEMPOTENTE E CONFERÊNCIA",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        19776,
+        16848
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 05 · AGENDA AVULSA E OPERAÇÕES\n\nPara pedidos não recorrentes: consulta, criação, remarcação e cancelamento via Supabase Tools.\nFalhas de persistência ou gravação retornam erro estruturado sem duplicar compromissos.",
+        "width": 1240,
+        "color": "2"
+      },
+      "id": "4fa2f475-5c22-4f9c-ad5a-19199a9b255f",
+      "name": "LEGENDA 05 - AGENDA AVULSA E TRATAMENTO DE ERROS",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        20816,
+        17712
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 06 · RETORNO ESTRUTURADO (ENVIO ÚNICO NO PRINCIPAL)\n\nEste subworkflow NÃO envia mensagens ao WhatsApp.\nDevolve payload estruturado (`ok`, `acao`, `solicitacao_id`, `resposta`) para o Fluxo Principal consolidar e enviar uma única resposta.",
+        "height": 170,
+        "width": 520,
+        "color": "7"
+      },
+      "id": "d2c984ac-6454-4663-a896-72c6e63e7bc6",
+      "name": "LEGENDA 06 - RETORNO ESTRUTURADO SEM ENVIO DUPLICADO",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        21744,
+        17104
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const res = $input.first()?.json ?? {};\nconst reg = res.registro ?? res;\n\nif (!res.ok || !reg || !reg.id || !Array.isArray(reg.ocorrencias) || !reg.ocorrencias.length) {\n  return [{\n    json: {\n      ok: false,\n      acao: 'erro_persistencia',\n      aguardando_confirmacao: false,\n      resposta: '⚠️ Não consegui confirmar o salvamento da prévia. Nenhum compromisso foi registrado na sua agenda. Pode tentar novamente?',\n    },\n  }];\n}\n\nconst dados = reg.dados_agendamento || {};\nconst items = reg.ocorrencias;\n\nconst fmtDate = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;\nconst fmtDayMonth = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;\nconst fmtHora = (hhmm) => {\n  if (!hhmm) return '';\n  const [h, m] = String(hhmm).split(':');\n  return m === '00' ? `${h}h` : `${h}h${m}`;\n};\nconst capitalize = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;\n\nconst weekday = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];\nconst months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];\n\nconst groups = new Map();\nfor (const x of items) {\n  const d = x.data_prevista;\n  const k = d.slice(0, 7);\n  if (!groups.has(k)) groups.set(k, []);\n  const dayName = capitalize(weekday[new Date(`${d}T12:00:00Z`).getUTCDay()]);\n  groups.get(k).push(`• ${dayName}, ${fmtDayMonth(d)}`);\n}\n\nconst sections = [...groups.entries()].map(([k, lines]) => {\n  const [y, m] = k.split('-').map(Number);\n  return `*${capitalize(months[m - 1])}/${y}*\\n${lines.join('\\n')}`;\n}).join('\\n\\n');\n\nconst diasLista = Array.isArray(dados.dias_semana_nomes) && dados.dias_semana_nomes.length\n  ? dados.dias_semana_nomes\n  : [...new Set(items.map((x) => weekday[new Date(`${x.data_prevista}T12:00:00Z`).getUTCDay()]))];\n\nconst formatarListaDias = (arr) => {\n  if (arr.length <= 1) return capitalize(arr[0] || '');\n  const semFeira = arr.slice(0, -1).map((d) => d.replace('-feira', ''));\n  return capitalize(semFeira.join(', ') + ' e ' + arr[arr.length - 1]);\n};\n\nconst hIni = dados.horario_inicio || (String(items[0].inicio).match(/T(\\d{2}:\\d{2})/)?.[1] || '');\nconst hFim = dados.tem_horario_fim ? dados.horario_fim : null;\nconst horarioTexto = hFim ? `${fmtHora(hIni)} às ${fmtHora(hFim)}` : fmtHora(hIni);\n\nconst periodoTexto = `${fmtDate(dados.data_inicio || items[0].data_prevista)} a ${fmtDate(dados.data_fim || items[items.length - 1].data_prevista)}`;\n\nlet resposta =\n  `📅 *CONFIRMAÇÃO DE AGENDAMENTO RECORRENTE*\\n\\n` +\n  `📌 *Compromisso:* ${dados.titulo || items[0].titulo}\\n` +\n  `🕙 *Horário:* ${horarioTexto}\\n` +\n  `🔁 *Frequência:* ${formatarListaDias(diasLista)}\\n` +\n  `📆 *Período:* ${periodoTexto}\\n\\n` +\n  `*Datas previstas:*\\n\\n` +\n  `${sections}\\n\\n` +\n  `📊 *Total: ${items.length} ${items.length === 1 ? 'compromisso' : 'compromissos'}*`;\n\nif (dados.periodo_padrao_mes_atual) {\n  resposta += `\\n\\n📌 *Continuidade:* como não foi informado um período final, considerei até o último dia do mês atual (${fmtDate(dados.data_fim || items[items.length - 1].data_prevista)}). No mês seguinte, só criaremos novas datas após sua confirmação.`;\n}\n\nresposta +=\n  `\\n\\n⚠️ Nenhum compromisso foi registrado ainda.\\n\\n` +\n  `*Deseja confirmar todos esses agendamentos?*\\n\\n` +\n  `Responda:\\n✅ CONFIRMAR\\n✏️ ALTERAR\\n❌ CANCELAR`;\n\nreturn [{\n  json: {\n    ok: true,\n    acao: 'previa_criada',\n    solicitacao_id: reg.id,\n    aguardando_confirmacao: true,\n    total_previsto: items.length,\n    total_confirmado: 0,\n    datas_confirmadas: [],\n    datas_pendentes: items.map((x) => x.data_prevista),\n    ocorrencias_pendentes: items,\n    resposta,\n  },\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        21520,
+        17296
+      ],
+      "id": "cc5ef466-ad04-41b1-838c-4bccc0671fb5",
+      "name": "Montar prévia e solicitar confirmação"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e384bf8d-b71b-4188-945d-b683ad72f886",
+              "leftValue": "={{ false }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        21040,
+        17312
+      ],
+      "id": "3dc5fc3c-409f-4acf-b87d-942e0fb18d64",
+      "name": "Recorrência confirmada pelo cliente?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-modo-confirmar-pendencia",
+              "leftValue": "={{ $('Quando chamado pelo FINALZAP').first().json.modo || 'normal' }}",
+              "rightValue": "confirmar_pendencia",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "cond-solicitacao-id-presente",
+              "leftValue": "={{ $('Quando chamado pelo FINALZAP').first().json.solicitacao_id || '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "18946551-9f14-43c3-939c-0cad690fa89b",
+      "name": "É confirmação de pendência persistida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        19552,
+        17312
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const trigger = $('Quando chamado pelo FINALZAP').first().json;\nconst solicitacaoId = String(trigger.solicitacao_id || '').trim();\nconst telefone = String(trigger.telefone || '').replace(/\\D/g, '');\nconst telefoneAlt = String(trigger.telefone_alt || '').replace(/\\D/g, '');\n\nif (!solicitacaoId) throw new Error('Solicitação sem identificador para gravação.');\nif (!telefone) throw new Error('Telefone obrigatório ausente na confirmação.');\n\nlet dadosAgendamento = {};\nlet ocorrencias = [];\ntry {\n  dadosAgendamento = typeof trigger.dados_agendamento_json === 'string'\n    ? JSON.parse(trigger.dados_agendamento_json || '{}')\n    : (trigger.dados_agendamento_json || {});\n} catch (err) {\n  throw new Error('Falha ao ler dados_agendamento_json: ' + err.message);\n}\n\ntry {\n  ocorrencias = typeof trigger.ocorrencias_json === 'string'\n    ? JSON.parse(trigger.ocorrencias_json || '[]')\n    : (trigger.ocorrencias_json || []);\n} catch (err) {\n  throw new Error('Falha ao ler ocorrencias_json: ' + err.message);\n}\n\nif (!Array.isArray(ocorrencias) || ocorrencias.length === 0) {\n  throw new Error('Nenhuma ocorrência encontrada na solicitação persistida.');\n}\n\nconst phoneVariants = (t1, t2) => {\n  const out = new Set();\n  for (const raw of [t1, t2]) {\n    const d = String(raw || '').replace(/\\D/g, '');\n    if (!d) continue;\n    out.add(d);\n    if (d.startsWith('55') && d.length === 13 && d[4] === '9') {\n      out.add(d.slice(0, 4) + d.slice(5));\n    } else if (d.startsWith('55') && d.length === 12) {\n      out.add(d.slice(0, 4) + '9' + d.slice(4));\n    }\n  }\n  return [...out];\n};\n\nconst telefonesBusca = phoneVariants(telefone, telefoneAlt);\n\nconst out = ocorrencias.map((occ, idx) => {\n  const titulo = String(occ.titulo || dadosAgendamento.titulo || '').trim();\n  const dataPrevista = String(occ.data_prevista || '').trim();\n  const inicio = String(occ.inicio || '').trim();\n  const fim = String(occ.fim || '').trim();\n  const occId = String(occ.ocorrencia_id || `occ-${String(idx + 1).padStart(3, '0')}`);\n  const idempotencyKey = String(occ.idempotency_key || `agenda-rec:${solicitacaoId}:${occId}`);\n\n  if (!titulo || !dataPrevista || !inicio || !fim) {\n    throw new Error(`Ocorrência ${idx + 1} incompleta na solicitação ${solicitacaoId}.`);\n  }\n  const iniMs = Date.parse(inicio);\n  const fimMs = Date.parse(fim);\n  if (!Number.isFinite(iniMs) || !Number.isFinite(fimMs) || fimMs <= iniMs) {\n    throw new Error(`Intervalo de horário inválido na ocorrência ${dataPrevista}.`);\n  }\n\n  return {\n    json: {\n      solicitacao_id: solicitacaoId,\n      ocorrencia_id: occId,\n      indice: Number(occ.indice || idx + 1),\n      telefone,\n      telefone_alt: telefoneAlt,\n      telefones_busca: telefonesBusca,\n      titulo,\n      inicio,\n      fim,\n      local: occ.local ?? null,\n      descricao: occ.descricao ?? null,\n      status: 'agendado',\n      permitir_conflito: false,\n      fonte: 'whatsapp',\n      idempotency_key: idempotencyKey,\n      data_prevista: dataPrevista,\n      tem_horario_fim: Boolean(occ.tem_horario_fim ?? dadosAgendamento.tem_horario_fim),\n      data_inicio: String(dadosAgendamento.data_inicio || ocorrencias[0].data_prevista || dataPrevista),\n      data_fim: String(dadosAgendamento.data_fim || ocorrencias[ocorrencias.length - 1].data_prevista || dataPrevista),\n      periodoPadraoMesAtual: Boolean(dadosAgendamento.periodo_padrao_mes_atual),\n      dataFimPeriodo: String(dadosAgendamento.data_fim || ''),\n      dados_agendamento: dadosAgendamento,\n      confirmacao_message_id: String(trigger.confirmacao_message_id || trigger.message_id || ''),\n    },\n  };\n});\n\nreturn out;"
+      },
+      "id": "fa1a5d35-a86d-4023-afde-3ee3d6973278",
+      "name": "Preparar ocorrências persistidas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        19824,
+        17024
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://xtpdfqvjffpukiwqciso.supabase.co/rest/v1/rpc/criar_confirmacao_agenda_pendente",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_telefone: $json.telefone, p_message_id: $json.message_id || null, p_dados_agendamento: $json.dados_agendamento, p_ocorrencias: $json.ocorrencias, p_request_hash: $json.request_hash, p_ttl_minutos: 30 }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "95c3cf5f-d99e-4f8a-ac23-418d6213fad5",
+      "name": "Salvar pendência no Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        21280,
+        17312
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "supabaseApi": {
+          "id": "MgvmkdO0NqXmkmfZ",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "err-salvar-pend-1",
+              "name": "resposta",
+              "value": "⚠️ Não consegui registrar sua prévia de agendamento recorrente agora. Nenhum compromisso foi salvo na sua agenda. Pode tentar novamente em instantes?",
+              "type": "string"
+            },
+            {
+              "id": "err-salvar-pend-2",
+              "name": "ok",
+              "value": "={{ false }}",
+              "type": "boolean"
+            },
+            {
+              "id": "err-salvar-pend-3",
+              "name": "acao",
+              "value": "erro_persistencia",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "18ab3662-d349-4037-ba54-4fa099b2fcc6",
+      "name": "Erro ao salvar pendência",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        21520,
+        17456
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://xtpdfqvjffpukiwqciso.supabase.co/rest/v1/rpc/finalizar_confirmacao_agenda",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_solicitacao_id: $json.solicitacao_id, p_telefone: $json.telefone, p_status: $json.status_final, p_resultado: $json.resultado_json }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "3a51c8e6-77b8-4406-b59b-ef3e1dea7d59",
+      "name": "Finalizar pendência no Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        21120,
+        17024
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "supabaseApi": {
+          "id": "MgvmkdO0NqXmkmfZ",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "ag-tool-cancel-series-01",
+      "name": "cancelar_recorrencia_em_bloco",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        780
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Cancela em bloco somente ocorrências futuras de uma série recorrente confirmada. Consulte primeiro a agenda; identifique o solicitacao_id compartilhado no prefixo da idempotency_key agenda-rec:<solicitacao_id>: e o título da mesma série. Informe solicitacao_id e titulo_original exatos. O filtro limita por telefone, título, série, status agendado e data de hoje em diante. Para série ambígua, peça confirmação antes. Nunca use em compromissos avulsos. Respeite o período autorizado: data_inicio_cancelamento e data_fim_cancelamento. Para lista de datas não contíguas use cancelar_compromisso por ID. Nunca cancele o restante da série fora do período.",
+        "operation": "update",
+        "tableId": "compromissos",
+        "filterType": "string",
+        "filterString": "={{ (() => {\n  const tr = $('Quando chamado pelo FINALZAP').first().json;\n  const set = new Set();\n  for (const raw of [tr.telefone, tr.telefone_alt]) {\n    const d = String(raw || '').replace(/\\D/g, '');\n    if (!d) continue;\n    set.add(d);\n    if (d.startsWith('55') && d.length === 13 && d[4] === '9') set.add(d.slice(0, 4) + d.slice(5));\n    else if (d.startsWith('55') && d.length === 12) set.add(d.slice(0, 4) + '9' + d.slice(4));\n  }\n  const series = String($fromAI('solicitacao_id', 'ID exato da série obtido do prefixo agenda-rec:<id>:', 'string')).trim();\n  const hoje = String(tr.hoje || '').slice(0, 10);\n  if (!/^[0-9a-f-]{36}$/i.test(series) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(hoje)) throw new Error('Série ou data inválida; cancelamento interrompido.');\n  const titulo = String($fromAI('titulo_original', 'Título exato da mesma linha/ocorrência consultada da série', 'string')).trim();\n  if (!titulo) throw new Error('Título da série não informado; cancelamento interrompido.');\n  const inicio=String($fromAI('data_inicio_cancelamento','Primeira data autorizada para cancelar AAAA-MM-DD; hoje para todas futuras','string')).slice(0,10);\n  const fim=String($fromAI('data_fim_cancelamento','Última data inclusiva autorizada AAAA-MM-DD; vazio para todas futuras','string','')).slice(0,10);\n  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(inicio)) throw new Error('Data inicial de cancelamento ausente');\n  const de = inicio > hoje ? inicio : hoje;\n  let limite='';\n  if(fim){ const data=new Date(fim+'T00:00:00Z'); if(!Number.isFinite(data.getTime())||fim<de) throw new Error('Período inválido'); data.setUTCDate(data.getUTCDate()+1); limite='&inicio=lt.'+data.toISOString().slice(0,10)+'T00:00:00-03:00'; }\n  return 'telefone=in.(' + [...set].join(',') + ')&titulo=eq.$1' + '&idempotency_key=like.agenda-rec:' + encodeURIComponent(series) + ':*&status=eq.agendado&inicio=gte.' + de + 'T00:00:00-03:00' + limite;\n})() }}",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "cancelado"
+            }
+          ]
+        },
+        "filterStringParameters": {
+          "values": [
+            {
+              "value": "={{ $fromAI('titulo_original','Título exato da mesma linha/ocorrência consultada da série','string') }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "MgvmkdO0NqXmkmfZ",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "consolidar-agenda-confirmada-01",
+      "name": "Consolidar resultado da agenda",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        21300,
+        17904
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item = $input.first()?.json ?? {};\nconst steps = Array.isArray(item.intermediateSteps) ? item.intermediateSteps : [];\nfunction rows(value, depth=0) {\n if(depth>8 || value==null) return [];\n if(typeof value==='string'){try{return rows(JSON.parse(value),depth+1);}catch{return [];}}\n if(Array.isArray(value)) return value.flatMap(x=>rows(x,depth+1));\n if(typeof value!=='object') return [];\n if(value.id && value.titulo && value.inicio) return [value];\n return ['json','data','result','output','response'].flatMap(k=>rows(value[k],depth+1));\n}\nconst writeNames = new Set(['agendar_compromisso','remarcar_compromisso','cancelar_compromisso','cancelar_recorrencia_em_bloco']);\nconst writes = steps.filter(s=>writeNames.has(s.action?.tool));\nconst selected = writes.length ? writes : steps.filter(s=>s.action?.tool==='consultar_compromissos').slice(-1);\nconst records = [...new Map(selected.flatMap(s=>rows(s.observation)).map(r=>[r.id,r])).values()].sort((a,b)=>a.inicio.localeCompare(b.inicio));\nconst date = s => new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(s));\nconst time = s => new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(s));\nlet resposta;\nif(records.length){\n const label = writes.length ? (records.every(r=>r.status==='cancelado')?'Compromissos cancelados':'Operação concluída') : 'Sua agenda';\n resposta=label+':\\n\\n'+records.map(r=>'- '+date(r.inicio)+' — '+time(r.inicio)+(r.fim&&Date.parse(r.fim)-Date.parse(r.inicio)>60000?' às '+time(r.fim):'')+' — '+r.titulo+' — '+r.status).join('\\n')+'\\n\\nTotal: '+records.length+'.';\n const failed=writes.filter(s=>!rows(s.observation).length);\n if(failed.length && !records.every(r=>r.status==='cancelado')) resposta+='\\nAlgumas operações não retornaram confirmação; confira os itens listados antes de repetir.';\n}else if(writes.length){\n resposta='Não recebi confirmação de alteração de nenhum compromisso. Confira o título, a data e o horário antes de tentar novamente.';\n if(String(item.output||'').includes('ocupado')||JSON.stringify(steps).includes('CONFLITO_HORARIO')) resposta='Esse horário já está ocupado. Nenhum novo compromisso foi confirmado nesse horário.';\n}else if(selected.length){\n resposta='Não encontrei compromissos com os filtros consultados.';\n}else{\n resposta=String(item.output||'Não consegui concluir a operação.').trim();\n}\nreturn [{json:{ok:records.length>0||!writes.length,acao:'agenda_avulsa',solicitacao_id:'',aguardando_confirmacao:false,resposta}}];"
+      },
+      "notes": "Why Code: Aggregate não interpreta observações JSON aninhadas das ferramentas nem formata os registros confirmados."
     }
   ],
   "connections": {
@@ -309,7 +1245,287 @@
       "main": [
         [
           {
+            "node": "Calendário determinístico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendário determinístico": {
+      "main": [
+        [
+          {
+            "node": "É confirmação de pendência persistida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "É confirmação de pendência persistida?": {
+      "main": [
+        [
+          {
+            "node": "Preparar ocorrências persistidas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolver datas relativas e validar dia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar ocorrências persistidas": {
+      "main": [
+        [
+          {
+            "node": "Processar uma ocorrência por vez",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar uma ocorrência por vez": {
+      "main": [
+        [
+          {
+            "node": "Consultar recorrência após gravação",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gravar ocorrências individualmente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar ocorrências individualmente": {
+      "main": [
+        [
+          {
+            "node": "Processar uma ocorrência por vez",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar recorrência após gravação": {
+      "main": [
+        [
+          {
+            "node": "Conferir ocorrências confirmadas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir ocorrências confirmadas": {
+      "main": [
+        [
+          {
+            "node": "Finalizar pendência no Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalizar pendência no Supabase": {
+      "main": [
+        [
+          {
+            "node": "Retornar resposta da recorrência",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolver datas relativas e validar dia": {
+      "main": [
+        [
+          {
+            "node": "Data e dia da semana conferem?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data e dia da semana conferem?": {
+      "main": [
+        [
+          {
+            "node": "Interpretar recorrência semanal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Explicar divergência de data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explicar divergência de data": {
+      "main": [
+        [
+          {
+            "node": "Retornar resposta da recorrência",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interpretar recorrência semanal": {
+      "main": [
+        [
+          {
+            "node": "É recorrência semanal válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "É recorrência semanal válida?": {
+      "main": [
+        [
+          {
+            "node": "Gerar ocorrências",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Recorrência precisa de esclarecimento?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recorrência precisa de esclarecimento?": {
+      "main": [
+        [
+          {
+            "node": "Explicar dados da recorrência",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
             "node": "Agente de Agenda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explicar dados da recorrência": {
+      "main": [
+        [
+          {
+            "node": "Retornar resposta da recorrência",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerar ocorrências": {
+      "main": [
+        [
+          {
+            "node": "Recorrência confirmada pelo cliente?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recorrência confirmada pelo cliente?": {
+      "main": [
+        [
+          {
+            "node": "Salvar pendência no Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Salvar pendência no Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Salvar pendência no Supabase": {
+      "main": [
+        [
+          {
+            "node": "Montar prévia e solicitar confirmação",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erro ao salvar pendência",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar prévia e solicitar confirmação": {
+      "main": [
+        [
+          {
+            "node": "Retornar resposta da recorrência",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Erro ao salvar pendência": {
+      "main": [
+        [
+          {
+            "node": "Retornar resposta da recorrência",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retornar resposta da recorrência": {
+      "main": [
+        [
+          {
+            "node": "Retorno estruturado da agenda",
             "type": "main",
             "index": 0
           }
@@ -320,7 +1536,7 @@
       "main": [
         [
           {
-            "node": "Retornar resposta",
+            "node": "Consolidar resultado da agenda",
             "type": "main",
             "index": 0
           }
@@ -392,11 +1608,45 @@
           }
         ]
       ]
+    },
+    "Retornar resposta": {
+      "main": [
+        [
+          {
+            "node": "Retorno estruturado da agenda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "cancelar_recorrencia_em_bloco": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente de Agenda",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consolidar resultado da agenda": {
+      "main": [
+        [
+          {
+            "node": "Retornar resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
     "executionOrder": "v1",
-    "timezone": "America/Sao_Paulo",
-    "callerPolicy": "workflowsFromSameOwner"
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "errorWorkflow": "forAqAdCnjg1yAiU"
   }
 }
