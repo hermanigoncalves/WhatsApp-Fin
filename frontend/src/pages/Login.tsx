@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import Brand from '../components/Brand';
 
@@ -158,6 +160,16 @@ export default function Login() {
             Após cadastro, você poderá entrar diretamente ou confirmar via e-mail.
           </p>
         )}
+
+        <div className="mt-6 text-center">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-white/70 hover:text-brand-gold-500 transition-colors"
+          >
+            <ArrowLeft size={14} aria-hidden="true" />
+            Voltar para a página do FINALZAP
+          </Link>
+        </div>
       </div>
     </div>
   );

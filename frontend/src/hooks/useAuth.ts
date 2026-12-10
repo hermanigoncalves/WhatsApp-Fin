@@ -85,10 +85,22 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   signInWithGoogle: async () => {
+    try {
+      sessionStorage.setItem('finalzap_oauth_redirect', '1');
+    } catch {
+      void 0;
+    }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: `${window.location.origin}/`, queryParams: { prompt: 'select_account' } },
     });
+    if (error) {
+      try {
+        sessionStorage.removeItem('finalzap_oauth_redirect');
+      } catch {
+        void 0;
+      }
+    }
     return { error };
   },
 

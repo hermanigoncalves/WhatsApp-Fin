@@ -132,7 +132,7 @@ export default function Sidebar({ isOpen, setIsOpen }: { isOpen: boolean; setIsO
           {isAdmin === true && (
             <button
               type="button"
-              onClick={() => { limparModo(); window.location.replace('/'); }}
+              onClick={() => { limparModo(); window.location.replace('/dashboard'); }}
               className="mt-1 w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-white/75 hover:bg-white/10 hover:text-white transition-colors"
             >
               <Repeat size={19} />

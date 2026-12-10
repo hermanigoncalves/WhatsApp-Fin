@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#07291F"/>
+  <path d="M0 90H1200M0 180H1200M0 270H1200M0 360H1200M0 450H1200M0 540H1200M150 0V630M300 0V630M450 0V630M600 0V630M750 0V630M900 0V630M1050 0V630" stroke="#D4A417" stroke-opacity="0.08"/>
+  <rect x="72" y="72" width="1056" height="486" rx="28" fill="#0B3D2E" stroke="#D4A417" stroke-opacity="0.35" stroke-width="2"/>
+  <g transform="translate(120, 128)">
+    <rect width="68" height="68" rx="16" fill="#07291F" stroke="#D4A417" stroke-opacity="0.5"/>
+    <g transform="translate(10, 10)">
+      <path d="M12 8h24a5 5 0 0 1 5 5v14a5 5 0 0 1-5 5h-11l-9 6v-6h-4a5 5 0 0 1-5-5V13a5 5 0 0 1 5-5Z" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M15 26v3m7-7v7m7-11v11" stroke="#10A36A" stroke-width="3" stroke-linecap="round"/>
+      <path d="m14 22 7-6 6 3 8-8m-6 0h6v6" stroke="#D4A417" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <text x="86" y="38" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="36" font-weight="800" letter-spacing="-0.5">FINAL<tspan fill="#D4A417">ZAP</tspan></text>
+    <text x="88" y="62" fill="#B8D2C6" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="500">by Sueli’s</text>
+  </g>
+  <text x="120" y="286" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="54" font-weight="800">Controle financeiro e agenda</text>
+  <text x="120" y="348" fill="#E5B72E" font-family="system-ui, -apple-system, sans-serif" font-size="54" font-weight="800">direto no seu WhatsApp.</text>
+  <text x="120" y="408" fill="#D2E4DB" font-family="system-ui, -apple-system, sans-serif" font-size="24">Texto, áudio ou foto da nota viram extrato, lembretes de contas e painel ao vivo.</text>
+  <rect x="120" y="452" width="380" height="62" rx="14" fill="#D4A417"/>
+  <text x="150" y="492" fill="#062119" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="800">Tudo incluso por R$ 24,90/mês</text>
+  <rect x="524" y="452" width="276" height="62" rx="14" fill="#10A36A" fill-opacity="0.18" stroke="#10A36A" stroke-width="1.5"/>
+  <text x="556" y="491" fill="#A9F3D2" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700">Checkout Hotmart · 7 dias</text>
+</svg>

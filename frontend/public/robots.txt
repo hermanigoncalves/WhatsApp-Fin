@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /transactions
+Disallow: /fixed
+Disallow: /agenda
+Disallow: /budget
+Disallow: /dicas-economia
+Disallow: /settings
+Disallow: /admin
+Disallow: /definir-senha
+Disallow: /api/
+
+Sitemap: /sitemap.xml

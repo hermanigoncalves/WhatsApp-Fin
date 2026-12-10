@@ -97,7 +97,7 @@ export default function DefinirSenha() {
         setErro('Não foi possível definir a senha. Tente novamente ou peça um novo convite ao suporte.');
         return;
       }
-      navigate('/', { replace: true });
+      navigate('/dashboard', { replace: true });
     } catch {
       setErro('Não foi possível definir a senha. Tente novamente ou peça um novo convite ao suporte.');
     } finally {

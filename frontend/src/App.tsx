@@ -20,6 +20,7 @@ const Agenda            = lazy(() => import('./features/agenda').then((m) => ({ 
 const DicasEconomia     = lazy(() => import('./pages/DicasEconomia'));
 const Administrador     = lazy(() => import('./pages/AssinaturasAdmin'));
 const DefinirSenha      = lazy(() => import('./pages/DefinirSenha'));
+const LandingPage       = lazy(() => import('./pages/LandingPage'));
 
 const Spinner = () => (
   <div className="flex items-center justify-center h-screen bg-slate-900">
@@ -123,8 +124,14 @@ function AuthGate() {
   }, [perfilId, perfilTelefone, perfilRole, modo, revalidarAssinatura]);
 
   useEffect(() => {
-    if (isAdmin && modo === 'admin' && pathname !== '/admin') navigate('/admin', { replace: true });
-  }, [isAdmin, modo, pathname, navigate]);
+    if (isAdmin && modo === 'admin' && pathname !== '/admin') {
+      navigate('/admin', { replace: true });
+      return;
+    }
+    if (user && (pathname === '/login' || pathname === '/')) {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [isAdmin, modo, pathname, navigate, user]);
 
   if (authLoading) return <Spinner />;
 
@@ -202,10 +209,48 @@ function AuthGate() {
   );
 }
 
+function temCallbackOAuthOuConvite(): boolean {
+  if (typeof window === 'undefined') return false;
+  const texto = `${window.location.search}${window.location.hash}`;
+  if (
+    texto.includes('access_token=') ||
+    texto.includes('refresh_token=') ||
+    texto.includes('code=') ||
+    texto.includes('type=recovery') ||
+    texto.includes('type=invite')
+  ) {
+    return true;
+  }
+  try {
+    return sessionStorage.getItem('finalzap_oauth_redirect') === '1';
+  } catch {
+    return false;
+  }
+}
+
 function RotaRaiz() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { user, loading } = useAuth();
+  const [ehCallbackOAuth] = useState(temCallbackOAuthOuConvite);
+
+  useEffect(() => {
+    if (pathname !== '/' || !ehCallbackOAuth || loading) return;
+    try {
+      sessionStorage.removeItem('finalzap_oauth_redirect');
+    } catch {
+      // ignore
+    }
+    if (user) {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [pathname, ehCallbackOAuth, loading, user, navigate]);
+
   if (pathname === '/definir-senha') {
     return <Suspense fallback={<Spinner />}><DefinirSenha /></Suspense>;
+  }
+  if (pathname === '/' && !ehCallbackOAuth) {
+    return <Suspense fallback={<Spinner />}><LandingPage /></Suspense>;
   }
   return <AuthGate />;
 }
