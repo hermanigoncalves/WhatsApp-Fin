@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { INVENTARIO_SQL, consultaSnapshot, validarSnapshot, coletarEdgeFunctions, PROJETO_BACKUP, diaBackup } from './exportacao.ts';
+import { INVENTARIO_SQL, consultaSnapshot, validarSnapshot, coletarEdgeFunctions, PROJETO_BACKUP, diaBackup } from './exportacao';
 
 export async function gerarPacote(deps: {
   token: string;

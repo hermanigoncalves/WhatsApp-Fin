@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
-import { gerarPacote, coletarStorage } from '../lib/backup/pacote.ts';
+import { register } from 'node:module';
 import { diaBackup, consultaSnapshot, validarSnapshot, validarArquivoDrive, coletarEdgeFunctions, backupPendente } from '../lib/backup/exportacao.ts';
+register('data:text/javascript,'+encodeURIComponent(`export async function resolve(s,c,n){try{return await n(s,c)}catch(e){if(e.code==='ERR_MODULE_NOT_FOUND' && s.startsWith('.') && !/\\.[cm]?[jt]s$/.test(s))return n(s+'.ts',c);throw e}}`));
+const { gerarPacote, coletarStorage } = await import('../lib/backup/pacote.ts');
 
 test('[R-012] alerta só depois da janela e backup de ontem não cobre o de hoje', () => {
   assert.equal(backupPendente(null, new Date('2026-12-10T06:59:00Z')), false);
