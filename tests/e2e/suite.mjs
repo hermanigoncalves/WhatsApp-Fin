@@ -474,6 +474,7 @@ async function attachSupabaseContextMock(context, state, options = {}) {
             status: 200,
             headers: {
               'access-control-allow-origin': '*',
+              'access-control-expose-headers': 'content-range',
               'content-range': `0-${Math.max(0, count - 1)}/${count}`,
             },
           });
@@ -869,6 +870,13 @@ async function runFrontendSuite() {
         await adminPage.getByRole('button', { name: /Entrar como administrador/i }).click();
         await adminPage.getByRole('heading', { name: 'Administrador FinalZap' }).waitFor();
         await adminPage.getByText('Receita bruta do período').waitFor();
+        const previsaoCard = adminPage.getByText('Previsão próximo mês', { exact: true }).locator('..');
+        assert.match(await previsaoCard.innerText(), /plano mensal R\$\s*24,90/);
+        assert.doesNotMatch(await previsaoCard.innerText(), /ticket médio/);
+        const ativosPlano = adminState.assinaturas.filter((a) => a.status === 'Ativo').length;
+        const previsaoEsperada = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(ativosPlano * 24.9);
+        await previsaoCard.getByText(previsaoEsperada, { exact: true }).waitFor();
+        await adminPage.getByText('Receita bruta do período', { exact: true }).locator('..').getByText(/R\$\s*297,00/, { exact: true }).waitFor();
         await adminPage.screenshot({ path: path.join(SCREENSHOT_DIR, 'TC010-admin-dashboard.png') });
 
         // Navigate to Assinaturas tab

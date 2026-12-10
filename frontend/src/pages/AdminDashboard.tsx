@@ -7,6 +7,7 @@ import { formatCurrency } from '../utils/formatters';
 import { buscarCotacaoDolar, calcularMes, COTACAO_PADRAO, periodoValido, taxaCancelamento, type Periodo } from '../lib/dashboardAdmin';
 
 const usd = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(v);
+const VALOR_PLANO_MENSAL = 24.90;
 
 const rotuloMes = (mes: string) =>
   new Date(`${mes}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
@@ -76,12 +77,7 @@ export default function AdminDashboard({ periodo }: { periodo: Periodo }) {
   const atual = { ...dadosPeriodo, ...calcularMes(dadosPeriodo, cotacao.valor) };
   const custoMedio = ativas > 0 ? atual.despesas / ativas : 0;
   const { taxa: churn, base } = taxaCancelamento({ ativos: ativas, cancelados: canceladas, inadimplentes, inativos });
-  // shortcut: previsão = ativas x ticket médio (do período; senão 6 meses); plano anual não renova todo mês. Trocar por preço por plano se importar.
-  const totalVendas = dados.reduce((t, x) => t + x.qtd_entradas, 0);
-  const ticket = atual.qtd_entradas > 0
-    ? atual.entradas / atual.qtd_entradas
-    : totalVendas > 0 ? dados.reduce((t, x) => t + x.entradas, 0) / totalVendas : 0;
-  const previsao = ativas * ticket;
+  const previsao = Math.round(ativas * VALOR_PLANO_MENSAL * 100) / 100;
   // Só os serviços mostram também US$ (equivalente pela cotação do dia); o resto é só R$.
   const r = (brl: number) => ({ valor: formatCurrency(brl) });
   const m = (brl: number) => ({ valor: formatCurrency(brl), valorUsd: usd(brl / cotacao.valor) });
@@ -97,7 +93,7 @@ export default function AdminDashboard({ periodo }: { periodo: Periodo }) {
     { titulo: 'Assinantes cancelados', valor: String(canceladas), dica: 'Status Cancelado' },
     { titulo: 'Inadimplentes', valor: String(inadimplentes), dica: 'Status Inadimplente agora' },
     { titulo: 'Taxa de cancelamento', valor: `${churn.toFixed(1).replace('.', ',')}%`, dica: `${canceladas} cancelado(s) de ${base} assinaturas (todos os status)`, cor: churn > 10 ? 'text-red-600 dark:text-red-400' : undefined },
-    { titulo: 'Previsão próximo mês', ...r(previsao), dica: `${ativas} ativos × ticket médio ${formatCurrency(ticket)}` },
+    { titulo: 'Previsão próximo mês', ...r(previsao), dica: `${ativas} ativos × plano mensal ${formatCurrency(VALOR_PLANO_MENSAL)} (estimativa)` },
   ];
 
   return (
