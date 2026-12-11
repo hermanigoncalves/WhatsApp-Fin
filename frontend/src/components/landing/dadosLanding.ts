@@ -297,4 +297,9 @@ export const PERGUNTAS_FAQ = [
     resposta:
       'Não. Cada conta é vinculada de forma exclusiva ao seu login e ao seu número de WhatsApp por um código individual, com isolamento de dados por usuário no banco de dados.',
   },
+  {
+    pergunta: 'Preciso informar minha senha bancária para usar o FINALZAP?',
+    resposta:
+      'Não. O FINALZAP nunca pede senha de banco nem acesso para movimentar sua conta. Você registra seus gastos e receitas por texto, áudio ou foto de comprovante no WhatsApp, com total controle no painel web.',
+  },
 ];

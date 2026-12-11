@@ -185,6 +185,7 @@ export default function MesaVivaSimulador() {
               type="button"
               role="tab"
               aria-selected={selecionado}
+              aria-controls="painel-simulador-chat"
               onClick={() => selecionarCenario(idx)}
               className={`relative overflow-hidden inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                 selecionado
@@ -240,6 +241,8 @@ export default function MesaVivaSimulador() {
               </div>
 
               <div
+                id="painel-simulador-chat"
+                role="tabpanel"
                 key={`phone-${cenario.id}-${cicloKey}`}
                 className="flex-1 space-y-2 bg-[#061D16] p-3"
                 aria-live="polite"
@@ -250,33 +253,33 @@ export default function MesaVivaSimulador() {
                   </span>
                 </div>
 
-                <div className="ml-auto max-w-[92%] rounded-2xl rounded-tr-sm bg-[#10A36A] px-3 py-2 text-white shadow-sm lp-entry">
+                <div className="ml-auto max-w-[92%] rounded-2xl rounded-tr-sm bg-[#10A36A] px-3 py-2 text-[#062119] shadow-sm lp-entry">
                   {cenario.id === 'audio' && (
-                    <div className="mb-1.5 flex items-center gap-1.5 text-[#E5FFF3]">
+                    <div className="mb-1.5 flex items-center gap-1.5 text-[#062119]">
                       <Mic size={12} aria-hidden="true" />
                       <div className="flex items-center gap-[2px]" aria-hidden="true">
                         {[9, 16, 11, 19, 13, 18, 10, 15, 12, 8].map((h, i) => (
                           <span
                             key={i}
-                            className="lp-wave-bar w-[2px] rounded-full bg-white/90"
+                            className="lp-wave-bar w-[2px] rounded-full bg-[#062119]/85"
                             style={{ height: `${h}px`, animationDelay: `${i * 75}ms` }}
                           />
                         ))}
                       </div>
-                      <span className="lp-mono text-[9px] text-white/90">0:04</span>
+                      <span className="lp-mono text-[9px] font-bold text-[#062119]">0:04</span>
                     </div>
                   )}
 
                   {cenario.id === 'foto' && (
-                    <div className="mb-1.5 flex items-center gap-1.5 rounded-lg bg-[#0B6D47] px-2 py-1.5 text-[10px] font-medium text-[#E8FFF5]">
+                    <div className="mb-1.5 flex items-center gap-1.5 rounded-lg bg-[#062119]/90 px-2 py-1.5 text-[10px] font-medium text-[#F7F9F6]">
                       <ReceiptText size={13} aria-hidden="true" />
                       <span>cupom-posto-shell.jpg</span>
                     </div>
                   )}
 
-                  <p className="text-[11px] leading-snug font-medium">{cenario.mensagemUsuario}</p>
+                  <p className="text-[11px] leading-snug font-semibold">{cenario.mensagemUsuario}</p>
 
-                  <div className="mt-1 flex items-center justify-end gap-1 text-[9px] text-white/80 lp-mono">
+                  <div className="mt-1 flex items-center justify-end gap-1 text-[9px] font-semibold text-[#062119]/85 lp-mono">
                     <span>{cenario.horario}</span>
                     <CheckCheck size={11} aria-hidden="true" />
                   </div>

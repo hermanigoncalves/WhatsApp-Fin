@@ -1,5 +1,8 @@
 User-agent: *
 Allow: /
+Allow: /guias
+Disallow: /login
+Disallow: /definir-senha
 Disallow: /dashboard
 Disallow: /transactions
 Disallow: /fixed
@@ -8,7 +11,6 @@ Disallow: /budget
 Disallow: /dicas-economia
 Disallow: /settings
 Disallow: /admin
-Disallow: /definir-senha
 Disallow: /api/
 
-Sitemap: /sitemap.xml
+Sitemap: https://finalzap.vercel.app/sitemap.xml

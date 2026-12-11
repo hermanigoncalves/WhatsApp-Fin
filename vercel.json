@@ -22,8 +22,8 @@
   },
   "rewrites": [
     {
-      "source": "/((?!api/).*)",
-      "destination": "/"
+      "source": "/(login|definir-senha|dashboard|transactions|fixed|agenda|budget|dicas-economia|settings|admin)(/.*)?",
+      "destination": "/index.html"
     }
   ],
   "headers": [
@@ -52,7 +52,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://economia.awesomeapi.com.br; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+          "value": "default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://economia.awesomeapi.com.br https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
         }
       ]
     },

@@ -22,6 +22,9 @@
   --color-surface-card: #FFFFFF;
   --color-surface-dark: #081F18;
   --color-surface-card-dark: #0B3D2E;
+  --color-background: #F7F9F6;
+  --color-foreground: #0F1B17;
+  --color-muted-foreground: #506A5F;
 
   --color-green-50: #EFF7F2;
   --color-green-100: #DFEEE5;
@@ -68,6 +71,9 @@
     --text-color: #F7F9F6;
     --card-bg: var(--color-surface-card-dark);
     --border-color: #275749;
+    --color-background: #062119;
+    --color-foreground: #F7F9F6;
+    --color-muted-foreground: #CFE3D9;
   }
 
   html {
